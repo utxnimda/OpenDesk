@@ -2,6 +2,18 @@
 
 # 验证记录
 
+## 2026-12-02 本地交付 · OpenDesk 0.23.0 与 DSH 0.5.2
+
+宿主和 DSH 页签包均从干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341` 重新构建，源码已推送至 `main`。旧 `0.5.1` 页签包及上一轮安装器、便携包另行保留；新 `0.5.2` 沿用原运行行为，未以不同摘要覆盖已使用的模块版本。本轮未创建标签或上传 Release。
+
+- **源码检查与回归**：版本、类型、架构边界检查通过；版本/分发 59 项、宿主前端 294 项、worker 166 项、采集 38 项、AI 前端 46 项及 Python 145 项、DSH 前端 4 项及 Python 31 项、虚拟伙伴 70 项通过，共 853 项。最初两个监督器测试因临时目录继承工程 ESM 声明失败，改用明确的 `.cjs` 夹具后 31 项全部通过。上一轮 Rust 79 项及独立窗口实测保留为历史证据，本轮完成 Rust release 构建。提交 `69d6eee` 的 [Check #46827105562](https://github.com/utxnimda/OpenDesk/actions/runs/46827105562) 三个 job（源码、Rust、作品管理器）均成功。
+- **构建与文件审计**：NSIS、58 文件便携目录及 ZIP、284 条目 DSH `.ndpkg` 已生成。逐文件摘要、ZIP CRC、内外 manifest、干净提交来源一致；未发现用户配置、会话或凭据。Python.NET 的 `worker/_internal/pythonnet/runtime` 是运行依赖，未将其误判为用户数据目录。App 仍只随附塔防 `0.10.3` 的原包字节。
+- **最终摘要**：安装器 `4eb28903046baade200c614858cc6e75bdb355d8738fcecba1a44d45a41da432`，便携 ZIP `5b23f1d32864dcb5803865bf0b884b508f63084e9f71e0496ca1b303b44cd99e`，DSH `0.5.2` 包 `6b13a5b112e8852881c0b0ad2533857b7ef007ec7003ba2aff7f973b7db6a070`。
+- **DSH 独立源码仓**：本机 fork 的 Codex 账号/API ACP 路由、子代理、模型目录刷新及凭据编辑改动已提交推送，远端 `master` 为 `1e4ff180d7dd38d51e8791ec52840dd1d4da5a77`。132 项定向回归、最终 `build` 的 10 项任务、正常提交及推送钩子通过。全仓 `doc-sync` / `hygiene` 未全绿：旧 Cursor/WorkBuddy 文档、入口与导出规则存在已有问题；Codex 本地扩展保持 `private`，不满足上游发布成员要求的公开 npm 元数据。未修改旧接入实现或绕过 Git 钩子；本轮没有配置或调用真实 OpenAI API Key。
+- **本机运行与安装边界**：新便携 EXE 的原生 smoke 在 Windows 启动阶段返回“操作已被用户取消”，未执行到应用检查。尚未安装新宿主、导入或切换本机页签；已安装 EXE 的版本仍为 `0.22.0`。构建和冻结 worker 通过不替代当前用户配置下的桌面交互、独立窗口及安装/卸载验收。
+
+本机证据：`.local/update-20261202-check.log`、`update-20261202-dsh.log`、`update-20261202-partner.log`、`update-20261202-module-build.log`、`update-20261202-host-build.log`、`update-20261202-artifact-audit.json`、`dsh-update-focused-final.log`、`dsh-update-clean-build.log`。
+
 ## 2026-12-01 本地开发 · OpenDesk 0.23.0 与 DSH 独立应用 0.5.1
 
 实现包内声明式独立应用入口。DSH 独立窗口复用原数据目录，通过单实例锁交接，退出宿主后继续运行，关闭独立窗口时停止自己拥有的后台。宿主从按摘要核验的本机代码缓存启动应用，不改变系统信任策略。源码与构建均为本地未提交状态，未创建标签、推送或发布 Release。
