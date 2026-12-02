@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "program-index",
+  "label": "程序索引",
+  "version": "0.1.3",
+  "hostApi": 1,
+  "target": "windows-x64",
+  "frontend": "frontend/index.html",
+  "worker": "worker/module-worker.exe",
+  "methods": ["programs.state", "programs.scan", "programs.cancel", "programs.roots", "programs.query", "programs.categorize"],
+  "dataSchema": 1,
+  "source": {"commit": null, "dirty": true}
+}

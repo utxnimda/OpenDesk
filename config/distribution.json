@@ -9,6 +9,7 @@
     "ai-workbench",
     "virtual-partner",
     "deepseek-harness",
-    "ue-launcher"
+    "ue-launcher",
+    "program-index"
   ]
 }
