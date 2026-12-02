@@ -240,8 +240,8 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
     let initial_modules = initial_catalog["modules"]
         .as_array()
         .ok_or("Smoke catalog has no modules")?;
-    if initial_modules.len() != 1 || initial_modules[0]["id"] != "tower-assistant" {
-        return Err("Module smoke requires a clean App bundle containing only tower-assistant; test-lab must be imported from fixtures".into());
+    if !initial_modules.is_empty() {
+        return Err("Module smoke requires an empty App bundle and a clean data root; test modules must be imported from fixtures".into());
     }
     let baseline_version = baseline_fixture.version.as_str();
     let imported_baseline = manager.import_package(&baseline_fixture.path).await?;
@@ -266,7 +266,27 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
         return Err("Baseline worker version mismatch".into());
     }
     exercise_surface(app, &baseline).await?;
-    let independent = manager.open("tower-assistant").await?;
+    let extra_catalog = manager.import_package(&extra_fixture.path).await?;
+    let extra_digest = digest(&extra_catalog, "test-extra", "1.0.0")?;
+    if extra_digest != extra_fixture.sha256 {
+        return Err("Imported independent module differs from the fixture index".into());
+    }
+    manager.select("test-extra", "1.0.0", &extra_digest).await?;
+    manager.set_enabled("test-extra", true).await?;
+    changed(app)?;
+    let independent = manager.open("test-extra").await?;
+    let independent_reply = manager
+        .call(
+            field(&independent, "token")?,
+            "test.echo",
+            json!({"text":"independent module before switch"}),
+        )
+        .await?;
+    if independent_reply["pid"] != independent["workerPid"]
+        || independent_reply["version"] != extra_fixture.version
+    {
+        return Err("Independent fixture worker identity mismatch".into());
+    }
 
     let rejected = manager.import_package(&incompatible_fixture.path).await?;
     let receipt = rejected["imports"]
@@ -315,11 +335,24 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
     {
         return Err("Old session was still accepted".into());
     }
-    let independent_after = manager.open("tower-assistant").await?;
+    let independent_after = manager.open("test-extra").await?;
     if independent_after["token"] != independent["token"]
         || independent_after["workerPid"] != independent["workerPid"]
     {
         return Err("Switching B disturbed A".into());
+    }
+    let independent_after_reply = manager
+        .call(
+            field(&independent_after, "token")?,
+            "test.echo",
+            json!({"text":"independent module after switch"}),
+        )
+        .await?;
+    if independent_after_reply["pid"] != independent_reply["pid"]
+        || independent_after_reply["version"] != independent_reply["version"]
+        || independent_after_reply["marker"] != independent_reply["marker"]
+    {
+        return Err("Switching B changed A's worker responses".into());
     }
     manager
         .select("test-lab", baseline_version, &original_digest)
@@ -411,11 +444,7 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
     let enabled = manager.open("test-lab").await?;
     ui_ready(app, &enabled).await?;
 
-    let extra_catalog = manager.import_package(&extra_fixture.path).await?;
-    let extra_digest = digest(&extra_catalog, "test-extra", "1.0.0")?;
-    manager.select("test-extra", "1.0.0", &extra_digest).await?;
-    manager.set_enabled("test-extra", true).await?;
-    changed(app)?;
+    // The separately imported module is still usable through its actual iframe.
     app.emit("modules-smoke-navigate", json!({"id":"test-extra"}))
         .map_err(|e| e.to_string())?;
     let extra = manager.open("test-extra").await?;
@@ -427,6 +456,12 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
             json!({"text":"new module"}),
         )
         .await?;
+    if extra["token"] != independent["token"]
+        || extra_reply["pid"] != independent["workerPid"]
+        || extra_reply["marker"] != independent_reply["marker"]
+    {
+        return Err("Independent module changed before its iframe verification".into());
+    }
     manager.shutdown().await?;
     let bundled_root = if cfg!(debug_assertions) {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../dist/bundled-modules")
@@ -449,7 +484,7 @@ async fn exercise(app: &tauri::AppHandle, fixtures: &Path) -> Result<Value, Stri
     }
     restarted.shutdown().await?;
     Ok(
-        json!({"status":"passed","appVersion":env!("CARGO_PKG_VERSION"),"initialBundleOnlyTower":true,"baselineImportedFromFixture":true,"baselineFixtureSha256":original_digest,"realIframeVersions":[baseline_version,"1.1.0",baseline_version],"realIframeWorkerRoundTrip":true,"baseline":first,"updated":second,"reverted":third,"recoveredAfterUiFailure":recovered_reply,"newModule":extra_reply,"incompatibleOriginalRetained":true,"staleSessionRejected":true,"disabledExecutionRejected":true,"independentModuleUnchanged":true,"selectionPersisted":true,
+        json!({"status":"passed","appVersion":env!("CARGO_PKG_VERSION"),"initialBundleEmpty":true,"baselineImportedFromFixture":true,"baselineFixtureSha256":original_digest,"independentImportedFromFixture":true,"independentFixtureSha256":extra_digest,"realIframeVersions":[baseline_version,"1.1.0",baseline_version],"realIframeWorkerRoundTrip":true,"baseline":first,"updated":second,"reverted":third,"recoveredAfterUiFailure":recovered_reply,"newModule":extra_reply,"incompatibleOriginalRetained":true,"staleSessionRejected":true,"disabledExecutionRejected":true,"independentModuleUnchanged":true,"selectionPersisted":true,
         "moduleSurface":{"realIframeWorkerEcho":true,"sameWorkerPidAndToken":true,"closePreservesWorker":true,"reopenCreatesGeneration":true,"ownerSwitchClosesWindow":true,"undecorated":true,"resizable":true,"alwaysOnTop":true,"visualTransparencyVerified":false}}),
     )
 }

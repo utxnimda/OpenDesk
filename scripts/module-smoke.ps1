@@ -29,6 +29,7 @@ $requiredFixtures = [ordered]@{
     'ui-failure' = @{ id = 'test-lab'; version = '1.2.0' }
 }
 $baselineFixture = $null
+$independentFixture = $null
 foreach ($purpose in $requiredFixtures.Keys) {
     $purposeEntries = @($fixtureIndex.packages | Where-Object { $_.purpose -ceq $purpose })
     if ($purposeEntries.Count -ne 1) { throw "Exactly one '$purpose' fixture is required. Run npm run build:module-fixtures first." }
@@ -49,6 +50,7 @@ foreach ($purpose in $requiredFixtures.Keys) {
         throw "SHA-256 mismatch for '$purpose' fixture."
     }
     if ($purpose -ceq 'baseline') { $baselineFixture = $entry }
+    if ($purpose -ceq 'new-module') { $independentFixture = $entry }
 }
 
 $runRoot = Join-Path $projectRoot ('.local\module-smoke\' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -98,8 +100,11 @@ try {
         Write-Output $reportText
         throw "Module smoke failed. Exit=$($ownedProcess.ExitCode). Evidence: $reportPath"
     }
-    if ($report.initialBundleOnlyTower -ne $true -or $report.baselineImportedFromFixture -ne $true -or $report.baselineFixtureSha256 -cne $baselineFixture.sha256 -or $report.baseline.version -cne $baselineFixture.version) {
+    if ($report.initialBundleEmpty -ne $true -or $report.baselineImportedFromFixture -ne $true -or $report.baselineFixtureSha256 -cne $baselineFixture.sha256 -or $report.baseline.version -cne $baselineFixture.version) {
         throw "Module smoke did not verify the production bundle and explicit baseline import. Evidence: $reportPath"
+    }
+    if ($report.independentImportedFromFixture -ne $true -or $report.independentFixtureSha256 -cne $independentFixture.sha256 -or $report.newModule.version -cne $independentFixture.version -or $report.independentModuleUnchanged -ne $true) {
+        throw "Module smoke did not verify the independent fixture across version switches. Evidence: $reportPath"
     }
     Write-Output $reportText
     Write-Output "Module smoke passed. Evidence: $reportPath"

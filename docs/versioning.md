@@ -1,5 +1,7 @@
 # 宿主与模块版本维护
 
+2026-12-02 当前源码已移除塔防助手与 AI 工作台，默认随附清单为空。下文旧版本交付及摘要均为历史事实；后续构建只使用当前 `config/distribution.json` 中的保留模块。
+
 宿主/core 版本与独立页签包版本分别维护。App 发布包含宿主版本和默认模块包；用户后来导入或选择其他版本，不修改宿主版本。
 
 实际交付按 [发布手册](releasing.md) 执行：范围审计、干净构建、独立暂存、源码/标签推送、明确附件上传、远端下载核验与下载索引更新。本文维护版本规则，手册提供可复用的操作顺序；实际完成状态以 [下载索引](downloads.md) 和 [验证记录](verification.md) 为准。
@@ -78,9 +80,9 @@ hostApi、dataSchema 与包语义版本独立。代码回退不代表数据回�
 
 ```powershell
 npm run build
-npm run build:module -- tower-assistant
+npm run build:module -- program-index
 npm run release:stage -- app
-npm run release:stage -- module tower-assistant
+npm run release:stage -- module program-index
 ```
 
 `build:module` 输出到 `dist/modules/<id>/<version>/`。App 构建自动写入 `dist/app-build.json`，绑定提交、版本、安装器及便携目录逐文件摘要。App 暂存要求该收据对应当前干净提交，实际文件清单与字节未变化。正式模块要求包内来源为本仓库已提交且干净的开发历史、ID 在公开白名单中，并核对内部/外部 manifest 与摘要；可以保留可验证的既有干净祖先提交来源，不能把旧 dirty 包仅改清单冒充新来源。

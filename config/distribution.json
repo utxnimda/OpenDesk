@@ -1,12 +1,8 @@
 {
   "schemaVersion": 1,
-  "bundledModules": [
-    "tower-assistant"
-  ],
+  "bundledModules": [],
   "publicModules": [
-    "tower-assistant",
     "nimda-workspace",
-    "ai-workbench",
     "virtual-partner",
     "deepseek-harness",
     "ue-launcher",

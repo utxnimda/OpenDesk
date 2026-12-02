@@ -1014,7 +1014,7 @@ mod command_boundary_tests {
     fn local_commands_enforce_window_labels_and_exact_argument_keys() {
         let selection = InvokeBody::Json(json!({"modelId": "sample-role"}));
         assert!(validate_command_request("main", &["main"], &selection, &["modelId"]).is_ok());
-        for label in ["companion", "module-tower-assistant", "unknown"] {
+        for label in ["companion", "module-sample", "unknown"] {
             assert!(validate_command_request(label, &["main"], &selection, &["modelId"]).is_err());
         }
         let change = InvokeBody::Json(json!({"change": {"type":"size","value":208}}));
@@ -1025,7 +1025,7 @@ mod command_boundary_tests {
             );
         }
         assert!(validate_command_request(
-            "module-tower-assistant",
+            "module-sample",
             &["main", "companion"],
             &change,
             &["change"]
@@ -1122,7 +1122,7 @@ mod command_boundary_tests {
             Some(7)
         )
         .is_ok());
-        for label in ["main", "companion", "module-tower-assistant"] {
+        for label in ["main", "companion", "module-sample"] {
             assert!(validate_companion_action_request(label, &body, &["change"], Some(7)).is_err());
         }
         assert!(validate_companion_action_request(

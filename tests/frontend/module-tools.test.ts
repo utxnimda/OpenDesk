@@ -11,9 +11,9 @@ describe('explicit read-only module tool boundary', () => {
       params:{tool,arguments:{query:'tower',limit:10}},
     });
     expect(parseToolOperation('list-modules',{})).toEqual({action:'list-modules',params:{}});
-    expect(parseToolOperation('open-module',{moduleId:'tower-assistant',focus:false})).toEqual({
+    expect(parseToolOperation('open-module',{moduleId:'sample',focus:false})).toEqual({
       action:'open-module',
-      params:{moduleId:'tower-assistant',focus:false},
+      params:{moduleId:'sample',focus:false},
     });
     expect(()=>parseToolOperation('open-module',{moduleId:'../bad'})).toThrow();
     expect(()=>parseToolOperation('call',{tool,arguments:{command:'run'}})).toThrow();

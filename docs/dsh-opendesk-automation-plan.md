@@ -1,16 +1,16 @@
 # DSH × OpenDesk 页签操控链路统一规划
 
-本文档规划如何打通 **DeepSeek Harness (`dsh`)** 与 **OpenDesk** 的跨页签协作链路，使未来用户可以在 DSH 对话中直接通过自然语言驱动已安装的 OpenDesk 页签功能（例如：「帮我打开塔防助手查看当前收益统计」「用作品管理器检索某个作品并打开详情」「在 XXX 页签里执行某个受控操作」），同时严格遵守 OpenDesk 的架构隔离、单权威状态与分级人工审批边界（见 [架构与边界](architecture.md) 与 [工程基本原则](principles.md)）。
+本文档记录 **DeepSeek Harness (`dsh`)** 与 **OpenDesk** 的跨页签协作契约及后续业务接入方向。例如，用户可要求发现并打开已安装、已启用的程序索引页签；是否能进一步查询业务数据，必须以目标实际导出的工具为准。业务接入遵守架构隔离、单一权威状态与分级人工审批边界，见 [架构与边界](architecture.md) 与 [工程基本原则](principles.md)。
 
-> **文档状态声明**：本文档明确区分「已实现并验证」与「后续扩展」；阶段 1（零配置 MCP 自动注入与 `list_changed` SSE）、阶段 2（宿主 `moduleToolsV2` 页签目录发现与受控唤醒）、阶段 3（`tools.describe` `contractVersion: 2` 有界参数校验与写操作逐次原生审批）及阶段 4（DSH 隔离 Router Skill + 塔防助手 `0.10.3` 首批 v2 参数化只读工具示范）已完成代码实现与自动化/实机链路验证；其余业务页签（如作品管理器等）后续按各自需求独立接入。
+> **文档状态声明**：阶段 1（零配置 MCP 自动注入与 `list_changed` SSE）、阶段 2（宿主 `moduleToolsV2` 页签目录发现与受控唤醒）、阶段 3（`tools.describe` `contractVersion: 2` 有界参数校验与写操作逐次原生审批）和阶段 4 的 DSH 隔离 Router Skill 保留已实现的通用能力。塔防助手 `0.10.3` 曾作为首批 v2 参数化只读工具示范，并完成当时的自动化/实机链路验证；2026-12-02 已按用户要求与 AI 工作台一同退役，相关结果仅作历史记录。其余业务页签按各自实际清单和工具目录判断接入状态，不能把历史示范当成当前可调用功能。
 
 ---
 
-## 1. 当前已实现能力总览（阶段 1–4 核心链路已贯通）
+## 1. 当前通用能力与历史验证边界
 
-当前仓库已完整打通从 DSH 到 OpenDesk 宿主与目标业务页签的受控协同链路：
+当前仓库保留 DSH 到 OpenDesk 宿主的通用受控协同链路；业务调用仍取决于目标页签是否实际声明相应工具：
 
-1. **独立 `hostApi: 2` / `webApp: true` 页签**：`deepseek-harness`（源码版本 `0.4.1`）通过包内 Python 监督 Worker 与本地 HTTP/WebSocket 反向代理承载原生 `dsh web`，支持托管模式、外部模式及本地源码开发工作流（`pnpm install`、`build:artifacts`、`dev:web`）。
+1. **独立 `hostApi: 2` / `webApp: true` 页签**：`deepseek-harness`通过包内 Python 监督 Worker 与本地 HTTP/WebSocket 反向代理承载原生 `dsh web`，支持托管模式、外部模式及本地源码开发工作流（`pnpm install`、`build:artifacts`、`dev:web`）。
 2. **阶段 1 — 零配置 MCP 自动注入与动态推送**：
    - `start_webapp()` 立即启动 `127.0.0.1:<随机端口>/mcp` 的标准 Streamable HTTP MCP 端点（精确 `Host` + 会话随机 `Bearer` + `GET /mcp` SSE `notifications/tools/list_changed` 推送）；
    - 托管隔离模式下自动生成 `<data>/opendesk-bridge.patch.yml`（令牌仅经 `OPENDESK_MCP_TOKEN` 子进程环境变量传递，不落盘明文）并通过 `--patch` 挂载 `@deepseek-ai/dsh-mcp-client`（`serverName: opendesk`，工具前缀 `mcp__opendesk__*`）。
@@ -21,16 +21,17 @@
    - 宿主以 `{"maxContractVersion": 2}` 向目标页签协商（旧包拒绝时自动回落 `{}` 兼容 v1）；
    - Rust 宿主边界严格校验 v2 `inputSchema`（有界扁平对象、`additionalProperties: false`、禁止执行类属性名与嵌套对象）与运行时参数（上限 16 KiB、范围/长度/枚举/无控制字符/无 `..` 路径遍历）；
    - 分级审批：`read` / `ui-navigate` 沿用会话内批量原生确认，**`write` 每次调用强制触发 Rust 原生警告弹窗展示目标模块身份与参数 JSON 摘要**，拒绝直接放行并记录审计日志。
-5. **阶段 4 — DSH Router Skill 与首批业务页签示范**：
+5. **阶段 4 — DSH Router Skill 与历史业务示范**：
    - 托管隔离 `DSH_HOME/skills/opendesk-workbench/SKILL.md` 自动内置 OpenDesk 跨页签路由决策协议；
-   - `tower-assistant`（源码版本 `0.10.3`）已升级支持 `tools.describe` v1/v2 协商并新增参数化只读工具 `runtime_summary_filtered`（`tower.ai.summary.filtered`）。
+   - 历史 `tower-assistant` `0.10.3` 曾支持 `tools.describe` v1/v2 协商和参数化只读工具 `runtime_summary_filtered`（`tower.ai.summary.filtered`）；该模块与工具现已移除。
+   - 当前程序索引 `program-index` 的 manifest 提供 `programs.state`、`programs.scan`、`programs.cancel`、`programs.roots`、`programs.query`、`programs.categorize`，尚未声明 `tools.describe`。这些模块内 RPC 不能由 DSH 直接越过宿主工具目录调用。
 6. **本地源码仓双 ACP 模型接入**（位于独立平级仓库 `D:\MyWorkspace\deepseek-harness`，不混入 OpenDesk Git）：
    - `@deepseek-ai/dsh-llm-cursor-cli`：`Cursor CLI (ACP)` 常驻主模型（45 条含 `1M`/`500K`/`300K`/`272K` 上下文选项的模型条目与推理档位）+ `subagent_cursor`；
    - `@deepseek-ai/dsh-llm-workbuddy-acp`：`WorkBuddy (ACP)` 常驻主模型（30 条模型与思考档位）+ `subagent_workbuddy`。
 
 ### 后续演进项（未实现，按需推进）
 
-- 其余独立业务页签（如 `nimda-workspace` 作品管理器等）按各自具体需求自主接入 `tools.describe` v2；
+- 独立业务页签（如 `program-index` 程序索引、`nimda-workspace` 作品管理器）按各自具体需求自主接入 `tools.describe` v2；
 - 在完整桌面 WebView2 窗口中对新版本宿主与 `0.4.0` 页签做真实人工弹窗点击与多页签交互验收；
 - 需要正式发布新宿主版本时通过 `npm run version:prepare` 提升宿主版本号并构建发布。
 
@@ -45,8 +46,8 @@ flowchart TB
     MCP["deepseek-harness Worker<br/>本地受控 Streamable HTTP MCP<br/>(自动注入隔离 DSH_HOME + list_changed)"]
     WRAP["deepseek-harness 包装页<br/>(module-sdk 协议桥)"]
     HOST["OpenDesk Rust 宿主 (唯一权威门禁)<br/>1. 模块目录与状态投影<br/>2. 受控唤醒/导航<br/>3. Schema/权限/代次/摘要重校验<br/>4. 分级原生审批弹窗 + 审计日志"]
-    T1["塔防助手 Worker<br/>tools.describe v1/v2"]
-    T2["作品管理器 Worker<br/>tools.describe v2"]
+    T1["程序索引 Worker<br/>待按需接入 tools.describe v2"]
+    T2["作品管理器 Worker<br/>业务工具按需接入"]
     TN["未来任意业务页签<br/>tools.describe v2"]
 
     U --> DSH
@@ -66,7 +67,7 @@ flowchart TB
 4. **分级审批与最小权限**：
    - 只读查询可按会话批量授权；
    - **任何有副作用的写操作必须走宿主逐次原生弹窗确认（Human-in-the-loop）**，由宿主展示目标模块身份与实际参数摘要，用户点击确认后才转发执行。
-5. **契约复用**：OpenDesk 宿主演进的 `tools.describe` v2 契约同时服务于 `deepseek-harness`、`ai-workbench` 及未来任何 AI/自动化页签，业务页签只需声明一次工具契约即可被所有受控调用方复用。
+5. **契约复用**：OpenDesk 的 `tools.describe` v2 契约供 `deepseek-harness` 及未来受控调用方复用；业务页签通过一次明确的工具契约声明导出能力，不因调用方不同复制业务实现。
 
 ---
 
@@ -79,7 +80,8 @@ flowchart TB
   1. 在 `deepseek-harness` Worker 托管启动 `dsh web` 时，自动在隔离目录 `<data>/dsh-home/` 下生成/注入一份独立的 MCP overlay 配置（指向本轮会话的 `http://127.0.0.1:<mcp_port>/mcp` 与临时 Bearer Token，仅写进插件隔离 `DSH_HOME`，绝不改写用户本机 `~/.dsh`）；
   2. 为 `mcp_bridge.py` 补全 `notifications/tools/list_changed` 与可选 SSE 推送，当用户增删已授权工具时通知 DSH 刷新工具目录；
   3. 仅对托管隔离模式自动注入；外部模式或复用 `~/.dsh` 时仍保留一键复制配置 JSON，尊重用户已有环境。
-- **验收点**：打开塔防助手 → 在 DSH 页签勾选授权 → 直接在 DSH 聊天中询问当前统计即可命中 MCP 工具，零手动粘贴。
+- **当前验收点**：用 `opendesk_list_modules` 读取真实启用目录，再对已安装并启用的目标（例如 `program-index`）请求 `opendesk_open_module`，确认返回实际就绪状态。业务工具端到端验收另选实际声明 `tools.describe` 的目标；不能把未导出工具的模块内 RPC 当成 MCP 工具。
+- **历史验收记录**：塔防助手曾完成“打开页签 → DSH 授权 → 查询统计”的零手动粘贴链路。该页签现已退役，不再作为当前验收目标。
 
 ### 阶段 2：页签目录发现与受控唤醒/导航（OpenDesk 宿主 `moduleTools` v2-a）
 
@@ -95,24 +97,26 @@ flowchart TB
 - **目标**：让业务页签能够安全导出“带参数查询”“视图导航”与“受控写操作”，满足「在 XXX 页签里做某件事」的真实需求。
 - **契约升级（向后兼容 v1）**：
   - 保留 `contractVersion: 1`（无参只读）完全兼容；
-  - 新增 `contractVersion: 2` 工具描述符字段：
+  - 新增 `contractVersion: 2` 工具描述符字段。
+
+下例仅为后续工具导出形式示意，复用现有 `programs.query` 的部分可选参数及其边界。程序索引当前尚未实现 `tools.describe`，因此此描述符并非当前可调用工具。
 
 ```json
 {
   "contractVersion": 2,
-  "name": "search_works",
-  "method": "media.search",
-  "title": "检索作品条目",
-  "description": "按关键词和标签在当前已打开的作品库中只读检索匹配条目。",
+  "name": "query_programs",
+  "method": "programs.query",
+  "title": "检索程序条目",
+  "description": "按关键词只读检索当前已建立的程序索引。",
   "access": "read",
   "confirm": "session",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "query": { "type": "string", "maxLength": 120 },
-      "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+      "search": { "type": "string", "maxLength": 128 },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 12 }
     },
-    "required": ["query"],
+    "required": [],
     "additionalProperties": false
   }
 }
@@ -141,7 +145,7 @@ flowchart TB
   4. **受控执行**：涉及 `write` 工具时先向用户简述将要提交的参数，再发起工具调用等待 OpenDesk 宿主原生审批框结果；用户拒绝则立即停止，不重复弹窗骚扰；
   5. **结果复核**：执行完毕后回传目标页签返回的结构化结果或重新读取只读快照，不伪造成功。
 - **各业务页签未来按需接入方向（均由各自模块按实际需求独立演进，不强制捆绑）**：
-  - **`tower-assistant`（塔防助手）**：已有 v1 无参只读统计摘要；后续可按需增加参数化角色/阶段查询、渡劫方案只读试算与聚焦对应视图；
+  - **`program-index`（程序索引）**：可按需为现有 `programs.state`、`programs.query` 等模块内 RPC 增加明确的只读工具导出；当前尚未声明 `tools.describe`，本条为后续接入方向，不代表已能跨页签调用；
   - **`nimda-workspace`（作品管理器）**：后续可按需导出只读检索、作品详情查询、定位到指定作品视图等命名工具；
   - **其他独立页签**：只需在各自 `manifest.methods` 注册 `tools.describe`（v1 或 v2）与受控命名方法，无需修改 `deepseek-harness` 或 OpenDesk 框架代码即可被自然语言发现与操控。
 

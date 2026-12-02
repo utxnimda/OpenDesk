@@ -2,6 +2,12 @@
 
 <!-- Generated from config/version.json by scripts/version.mjs. Do not edit directly. -->
 
+## 0.24.0 — 2026-12-02
+
+停止开发塔防助手与 AI 工作台；默认 App 不再随附业务页签，保留其他独立模块。
+
+- **页签包与版本管理 0.12.0**（不兼容变更，`core.module-packages`）：移除塔防助手与 AI 工作台的源码、构建注册和分发入口；App 使用空随附清单，模块验证改用显式导入的测试 fixture，其他独立页签与宿主公开契约保留。
+
 ## 0.23.0 — 2026-12-01
 
 支持由已验证页签包启动独立桌面应用，DSH 独立窗口在退出 OpenDesk 后继续运行。

@@ -1,6 +1,6 @@
 {
   "name": "opendesk",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "description": "A local desktop workbench framework; business modules are added explicitly.",
@@ -16,7 +16,6 @@
     "test:worker": "node scripts/python.mjs test",
     "test:partner": "node scripts/python.mjs test-partner",
     "test:versioning": "node --test tests/versioning/*.test.mjs",
-    "test:capture": "node --test tests/capture/*.test.cjs",
     "version:check": "node scripts/version.mjs check",
     "version:sync": "node scripts/version.mjs sync",
     "version:prepare": "node scripts/version.mjs prepare",
@@ -35,7 +34,6 @@
     "desktop:check": "node scripts/desktop.mjs check",
     "desktop:test": "node scripts/desktop.mjs test",
     "doctor": "node scripts/doctor.mjs",
-    "test:ai": "node plugins/ai-workbench/check.mjs",
     "test:dsh": "node plugins/deepseek-harness/check.mjs",
     "test:ue-launcher": "node plugins/ue-launcher/check.mjs"
   },

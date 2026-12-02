@@ -4,7 +4,7 @@
 
 ## 1. 定义身份和目录
 
-在 `apps/features/<source-folder>` 放置 `manifest.json`、`frontend` 和可选 `backend`。磁盘目录、模块 ID、显示名称分开，例如 `tower_assistant` 对应 `tower-assistant`。确定输入输出、精确业务方法、数据拥有者和副作用。
+在 `apps/features/<source-folder>` 放置 `manifest.json`、`frontend` 和可选 `backend`。磁盘目录、模块 ID、显示名称分开，例如 `program_index` 对应 `program-index`。确定输入输出、精确业务方法、数据拥有者和副作用。
 
 纯页面使用 `worker:null`、`methods:[]`，不要顺带引入任意执行器或数据库。
 
@@ -32,7 +32,7 @@
 
 构建组合显式导入模块注册入口并注册烘焙的 `module.identity`。每包 worker 及依赖一同冻结，不依赖使用者安装 Python。
 
-模块定义在 `scripts/distribution.mjs`，构建由 `scripts/module-pack.mjs` 执行。新增正式模块先增加受审阅的源码目录/后台入口，再明确加入 `config/distribution.json` 的 `publicModules`；需要随 App 分发时另加入 `bundledModules`。当前公开源码清单包含塔防助手、虚拟伙伴、AI 工作台与作品管理器；后两者分别通过 `plugins/ai-workbench` 和 `plugins/media-manager` 的明确外部 builder 接入主仓构建。测试台标为 `testFixture`，源码用于开发验证，产物禁止进入两份公开列表。不要从本机导入、已安装或其他分支目录扫描待发布模块。
+模块定义在 `scripts/distribution.mjs`，构建由 `scripts/module-pack.mjs` 执行。新增正式模块先增加受审阅的源码目录/后台入口，再明确加入 `config/distribution.json` 的 `publicModules`；需要随 App 分发时另加入 `bundledModules`。当前独立公开清单保留作品管理器、虚拟伙伴、DeepSeek Harness、UE 启动器和程序索引，App 随附清单为空。外部 builder 只按登记入口委托独立构建，不扫描本机目录。测试台标为 `testFixture`，源码用于开发验证，产物禁止进入两份公开列表。
 
 宠物资源扩展属于宿主组合，不遵循业务页签包注册流程。通用渲染器消费 `CompanionCatalog`，当前组合根注册阿宝 `traveler-01` 和阿沐 `amu-01`。模型需要稳定 `id`、必需的 `still` 与 `idle`；`walk`、`wave`、`sleep` 是可选独立资源，没有素材或使用重复路径时不显示入口。两只各装配 `loop.png` 与 `still.png`；阿沐完整动作仅保存在本机产物目录，不重复加入运行时。新增素材须按 [宠物资源说明](companion-assets.md) 记录来源、帧区间、帧率、摘要和授权。当前处理后角色按用户 2026-10-22 的明确公开交付请求纳入源码与 App，原视频不上传；这不为未来新素材产生自动授权，也不附加未提供的第三方许可。
 
@@ -48,13 +48,13 @@
 
 源码、类型、构建、包生成、桌面导入和真实切换分别记录。公开清单中的外部插件 `integrations/opendesk` 会进入根架构检查，插件内部业务仍运行自己的锁定回归；两者不能互相代替。构建包不等于发布；Git 提交、推送、打标签和对外上传继续遵守本次用户明确授权。
 
-正式模块每次新增/更新后按自己的 ID/版本独立构建和发布下载。当前塔防示例：
+正式模块每次新增/更新后按自己的 ID/版本独立构建和发布下载。以程序索引为例：
 
 ```powershell
-npm run build:module -- tower-assistant
-npm run release:stage -- module tower-assistant
+npm run build:module -- program-index
+npm run release:stage -- module program-index
 ```
 
-当前 manifest 下，前者输出 `dist/modules/tower-assistant/0.9.5/`，后者输出 `dist/releases/modules/tower-assistant/0.9.5/`。暂存要求已提交的干净源码、本仓库来源、当前开发历史内的提交、匹配 manifest 与摘要，并拒绝已有发布版本目录。它不执行提交、打标签或上传；发布时使用 `modules/tower-assistant/v0.9.5` 并维护 [下载索引](downloads.md)。
+当前 manifest 下，前者输出 `dist/modules/program-index/0.1.3/`，后者输出 `dist/releases/modules/program-index/0.1.3/`。暂存要求已提交的干净源码、本仓库来源、当前开发历史内的提交、匹配 manifest 与摘要，并拒绝已有发布版本目录。它不执行提交、打标签或上传；发布时使用 `modules/program-index/v0.1.3` 并维护 [下载索引](downloads.md)。
 
-当前 App 为 0.20.1，仅随附塔防 0.9.5。测试台 baseline 与四个变体由 `npm run build:module-fixtures` 单独生成，在独立 smoke 根预置 baseline 后验证，全部留在本地；已导入用户配置不会因此被卸载或覆盖。发布附件只能来自审核后的正式暂存目录，不能包含 fixture、imports/installed、缓存或私有数据。
+当前 App 构建不随附业务页签。测试台 baseline 与四个变体由 `npm run build:module-fixtures` 单独生成，在独立 smoke 根预置 baseline 后验证，全部留在本地；常规 App 升级不卸载或覆盖用户导入的包与数据。发布附件只能来自审核后的正式暂存目录，不能包含 fixture、imports/installed、缓存或私有数据。

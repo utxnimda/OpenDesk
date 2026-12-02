@@ -16,9 +16,9 @@ const initial = () => ({ schemaVersion: 1,
   releases: [{ version: '0.1.0', date: '2026-10-17', summary: '首版工作台',
     changes: [{ featureId: 'core.workbench', version: '0.1.0', type: 'added', description: '建立桌面工作台。' }] }] });
 const draft = () => ({ version: '0.2.0', date: '2026-10-18', summary: '加入分析功能',
-  features: [{ id: 'tower.layout', name: '布局分析', module: 'tower-assistant' }],
+  features: [{ id: 'sample.layout', name: '布局分析', module: 'sample-module' }],
   changes: [{ featureId: 'core.workbench', version: '0.1.1', type: 'fixed', description: '修复关闭行为。' },
-    { featureId: 'tower.layout', version: '0.1.0', type: 'added', description: '分析布局。' }] });
+    { featureId: 'sample.layout', version: '0.1.0', type: 'added', description: '分析布局。' }] });
 
 function fixture(t) {
   const root = fs.mkdtempSync(join(tmpdir(), 'opendesk-version-'));
@@ -62,7 +62,7 @@ test('prepare synchronizes every application version and replays independent fea
   assert.equal(result.changedFiles.length, 7);
   assert.deepEqual(checkVersions(root).features.map(({ id, version, updatedIn }) => ({ id, version, updatedIn })), [
     { id: 'core.workbench', version: '0.1.1', updatedIn: '0.2.0' },
-    { id: 'tower.layout', version: '0.1.0', updatedIn: '0.2.0' },
+    { id: 'sample.layout', version: '0.1.0', updatedIn: '0.2.0' },
   ]);
   const npm = JSON.parse(fs.readFileSync(join(root, 'package.json')));
   const lock = JSON.parse(fs.readFileSync(join(root, 'package-lock.json')));
@@ -81,12 +81,12 @@ test('prepare synchronizes every application version and replays independent fea
 test('unchanged feature versions stay unchanged and tags include only the current release', () => {
   const manifest = fullHistory();
   manifest.releases.unshift({ version: '0.2.1', date: '2026-10-18', summary: '修复布局',
-    changes: [{ featureId: 'tower.layout', version: '0.1.1', type: 'fixed', description: '修复显示。' }] });
+    changes: [{ featureId: 'sample.layout', version: '0.1.1', type: 'fixed', description: '修复显示。' }] });
   const summary = versionSummary(manifest);
   assert.equal(summary.features[0].updatedIn, '0.2.0');
   assert.equal(summary.features[0].version, '0.1.1');
   assert.equal(summary.features[1].updatedIn, '0.2.1');
-  assert.deepEqual(releaseTags(manifest), ['v0.2.1', 'feature/tower.layout/v0.1.1']);
+  assert.deepEqual(releaseTags(manifest), ['v0.2.1', 'feature/sample.layout/v0.1.1']);
 });
 
 test('failed validation never writes any file', (t) => {
@@ -209,7 +209,7 @@ test('CLI prepare, check and tags work in a temporary checkout without Git', (t)
   assert.equal(prepared.status, 0, prepared.stderr);
   assert.equal(JSON.parse(prepared.stdout).appVersion, '0.2.0');
   assert.equal(run('check').status, 0);
-  assert.deepEqual(run('tags').stdout.trim().split(/\r?\n/), ['v0.2.0', 'feature/core.workbench/v0.1.1', 'feature/tower.layout/v0.1.0']);
+  assert.deepEqual(run('tags').stdout.trim().split(/\r?\n/), ['v0.2.0', 'feature/core.workbench/v0.1.1', 'feature/sample.layout/v0.1.0']);
   assert.equal(fs.existsSync(join(root, '.git')), false);
   const before = contents(root);
   assert.equal(run('prepare', '--file', join(root, 'draft.json')).status, 1);

@@ -2,7 +2,9 @@
 
 本文包含用户授权的本地版本化页签包。实现范围与运行证据分开，具体检查结果见 README 和验证记录。
 
-2026-12-02 的正式交付为 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 与[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。App 仅随附塔防 0.10.3，另两个页签独立导入。[下载索引](downloads.md)
+2026-12-02 按用户要求停止开发并移除塔防助手与 AI 工作台。当前源码分发清单不随附业务页签，仍支持作品管理器、虚拟伙伴、DeepSeek Harness、UE 启动器和程序索引的独立包。以下已有发布记录描述历史产物，不代表当前构建包含已移除功能。
+
+历史发布（2026-12-02）为 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 与[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。当时 App 仅随附塔防 0.10.3，另两个页签独立导入。[下载索引](downloads.md)
 
 2026-11-25 的历史正式交付为 [OpenDesk 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0)、[DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 与 [塔防山贼助手 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)，App 仅随附塔防 0.10.3，DeepSeek Harness 0.4.1 独立下载导入。App 0.22.0 来自干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb`（主分支与 `v0.22.0` 标签 CI 全通），两个页签保留其原干净构建提交 `d57e300f580329113fcae9e9c8388cc3b07e6502`；全部 14 个远端附件已重新下载并核对大小与 SHA-256。
 
@@ -20,9 +22,9 @@ OpenDesk 的应用标识为 `net.nimda.opendesk`。可执行文件、worker、�
 | Tauri / Rust 宿主 | 桌面与宠物窗口生命周期、设置存储、包校验/安装/选择、受控资源访问、命令边界和 worker 所有权 |
 | 模块包 | 自己的独立前端、业务方法、可选 worker 与运行依赖 |
 
-框架不能导入具体业务；构建组合选择源码模块并产出包，运行组合由已验证清单和宿主选择决定。塔防算法保留在原模块中，框架只管理其包及生命周期。
+框架不能导入具体业务；构建组合选择源码模块并产出包，运行组合由已验证清单和宿主选择决定。业务算法归各自模块所有，框架只管理包、公开契约及生命周期。
 
-宿主 Vite 根入口为 `apps/composition/frontend`。组合层选择主界面、宠物、宠物菜单或通用模块第二视图；宠物目录仍通过 `CompanionCatalog` 注入。宿主 0.18.0 / `core.module-packages` 0.7.0 当时新增 `module-surface` 窗口，塔防 0.7.0 首先使用这一通用契约，通用原生链路已验证，实际游戏视觉仍待验收。已公开的 0.15.0（core.companion 0.6.0、core.workbench 0.8.0）新增薄荷奶油风格与共享宠物菜单面板；既有媒体，包括 0.13.1 的透明思考 WebM，摘要保持不变。框架只认识媒体与交互契约，不导入角色目录。0.15.0 已于 2026-10-23 发布并完成远端附件核验，0.12.0 保留为历史；历史媒体结果与当前类型、自动化、构建、运行证据分别记录。
+宿主 Vite 根入口为 `apps/composition/frontend`。组合层选择主界面、宠物、宠物菜单或通用模块第二视图；宠物目录仍通过 `CompanionCatalog` 注入。宿主 0.18.0 / `core.module-packages` 0.7.0 当时新增 `module-surface` 窗口，历史塔防 0.7.0 首先使用这一通用契约；当时通用原生链路已验证，实际游戏视觉未完成验收。已公开的 0.15.0（core.companion 0.6.0、core.workbench 0.8.0）新增薄荷奶油风格与共享宠物菜单面板；既有媒体，包括 0.13.1 的透明思考 WebM，摘要保持不变。框架只认识媒体与交互契约，不导入角色目录。0.15.0 已于 2026-10-23 发布并完成远端附件核验，0.12.0 保留为历史；历史媒体结果与当前类型、自动化、构建、运行证据分别记录。
 
 ```mermaid
 flowchart TB
@@ -44,7 +46,7 @@ flowchart TB
 
 `config/version.json` 保留宿主/core 与已有发布历史；包内 `manifest.json` 描述独立模块版本；App 索引说明本次默认随附内容；本机选择及成功激活状态说明用户实际使用版本。旧中央业务历史不能冒充当前包版本。
 
-正式分发范围由 `config/distribution.json` 的 `bundledModules` / `publicModules` 决定：默认随附仍只有 `tower-assistant`，允许独立发布的源码另含 `nimda-workspace`（作品管理器，见 [统一工程说明](media-manager.md)）、`ai-workbench`（见 [AI 工作台](ai-workbench.md)）、`virtual-partner`（见 [虚拟伙伴](virtual-partner.md)）与 `deepseek-harness`（本地开发中，见 [DeepSeek Harness 页签说明](deepseek-harness.md) 及 [DSH × OpenDesk 页签操控链路统一规划](dsh-opendesk-automation-plan.md)）。当前公开的 0.21.0 App 随附塔防助手 0.10.1，AI 工作台 0.5.2 独立发布；虚拟伙伴 0.8.2 与作品管理器 0.3.1 保留原包。历史 0.20.1／0.9.5、0.19.3／0.9.3、0.18.0／0.8.2、0.17.0／0.1.9、0.12.0／0.1.7 的随附事实保留。测试台本地开发版本为 1.0.7，`test-lab` 是开发测试源码，生成包只用于本地 fixture，不进入 App 或独立 Release。本机部署工作台及其他导入包没有进入此次公开交付。运行时导入目录、已安装包和构建缓存都不能决定公开清单。源码归属、构建产物和发布范围分别检查。
+正式分发范围由 `config/distribution.json` 的 `bundledModules` / `publicModules` 决定。当前 `bundledModules` 为空；独立公开源码保留 `nimda-workspace`（[作品管理器](media-manager.md)）、`virtual-partner`（[虚拟伙伴](virtual-partner.md)）、`deepseek-harness`（[DeepSeek Harness](deepseek-harness.md)）、`ue-launcher`（[UE 启动器](../plugins/ue-launcher/README.md)）与 `program-index`（程序索引）。塔防助手与 AI 工作台已退出源码和当前分发清单。测试台 `test-lab` 只用于本地 fixture，不进入 App 或独立 Release。运行时导入目录、已安装包和构建缓存不能决定公开清单，源码归属、构建产物和发布范围分别检查。
 
 模块前端由自己的 `frontend/index.html` 启动，使用相对路径资源。通过 `apps/framework/module-sdk` 的 `createModuleBridge()` 完成身份握手后访问 `bridge.host`。页面不直接导入 Tauri API，宿主核对当前包及其 manifest 业务方法。旧页面的消息不能被当作新版本结果。
 
@@ -72,9 +74,7 @@ Rust 是框架设置和包选择的单一权威；前端缓存不是第二写入
 
 主界面 `selectCompanion` 专门选择或停用角色，立即返回保存后的权威设置；选择同一角色也执行召回。`saveAppearance` 只保存 `theme`、`uiStyle` 和 `closeToTray`。宠物菜单通过 `updateCompanion` 提交有界的单项偏好变更，由 Rust 基于最新设置局部合并、验证并持久化，避免主窗口与宠物窗口以旧快照覆盖彼此。设置页收到新设置时以旧属性快照、当前草稿和新属性做三方合并，保留未保存的外观字段，宠物状态总是采用最新值。失败显式返回，不能先更新显示再伪装已经保存。
 
-代码版本与数据 schema 独立。当前不兼容数据 schema 直接拒绝，不提供静默迁移、快照恢复或覆盖式回退。选择旧代码不能删除升级后产生的新数据。塔防的存档/规划视图仍只读游戏文件；0.8.2 正式版本保留此前 0.6.1 的显式采集安装/恢复操作，在确认游戏关闭且版本已核验后备份并修改 `package.nw`。恢复只接受安装时记录的包与备份摘要，游戏更新后拒绝覆盖。安装检查独立报告 `updateRequired`，导入新页签不改写游戏中的旧入口，需用户退出游戏后移除恢复、重新安装并重启。测试模块只回显消息，不引入业务数据库。
-
-塔防采集、公式计算和计时累计归模块 Python worker 所有，固定原创脚本只观察已核实的游戏消费边界，经游戏目录内带身份令牌的有界事件文件交给 worker；不开放网络监听或任意脚本入口。观察器保存原游戏公式调用的输入和结果，不为采集再次求值；Python 按原顺序复算工作和伤害公式。后台在统计运行期间每 200 ms 读取，前端每秒串行请求展示快照；业务视图卸载只停止自身刷新，主包实例及 worker 的终止由宿主管理。worker 持有人物、工作类型、伤害类型及攻击类别的有界累计，另保留滚动明细和每组最近事件快照；历史公式请求严格核对会话与序号；0.8.1 为已显示事件附带原样 JSON 载荷和实例级 HMAC 校验，后台校验后复算原事件，即使滚动缓存已淘汰。前端只缓存载荷，不拥有公式算法；快照读取不切换当前目录或改写累计，worker 退出或目录实例释放后不能继续补取。汇总格按会话和分组原子读取最近事件，再固定返回的实际序号与公式。前端固定详情是选中时的独立只读副本，不随轮询、明细淘汰或新会话消失；暂停显示也只冻结列表。人物信息来自实际事件快照，不以存档详情代替实时资料。安装备份与流文件属于游戏目录的本机数据，累计结果在 worker 内存中，均不进入模块包或源码 Git。框架转发 manifest 声明的方法与管理自己拥有的 worker，不接管业务累计；发布版本不代表真实游戏运行或本机激活已经验证。宿主 0.18.0、塔防 0.7.0 与 0.7.1 的既有验收结果保留；0.8.0 布局与 0.8.1 历史公式修复的既有验证分别保留，0.8.2 的正式干净构建、冻结 worker 和产物检查已通过；这些检查均不能代替真实游戏叠加验收。
+代码版本与数据 schema 独立。当前不兼容数据 schema 直接拒绝，不提供静默迁移、快照恢复或覆盖式回退。选择旧代码不能删除升级后产生的新数据。用户明确要求退役并删除某个功能时，按当次指定范围清理该模块的代码、包和数据，不能推导为删除其他模块的授权。
 
 宿主只清理自己拥有的进程。失败、退出和超时不能当作成功；长任务、任意热卸载和任务恢复不因包机制而自动具备。WebView2 自己的缓存也不等于框架设置根。
 
@@ -82,11 +82,11 @@ Rust 是框架设置和包选择的单一权威；前端缓存不是第二写入
 
 0.18.0 通过 SDK 可选 `LimitedHost.surface` 提供 `open(options)`、`close()`、`setAlwaysOnTop(enabled)` 与 `startDrag()`。连接消息的可选 `moduleSurface` 描述本次视图：主页面的 `surface.context` 为 `null`，第二视图为 `{view, data}`。旧宿主不发送这一扩展，新 SDK 的 `host.surface` 保持 `undefined`；业务页签须提示能力不可用，其余 `hostApi: 1` 方法保持兼容。
 
-`PackageFrame` 只允许主页面申请第二视图；Rust 从已完成身份确认的当前包实例取得入口和绑定 token，创建同一 App 拥有的透明、无装饰 `module-surface` 原生窗口。`ModuleSurfaceApp` 作为通用 iframe 容器重新加载该包的前端，由包根据上下文选择业务视图。框架不导入塔防组件，不接受模块提供的任意 URL、HTML、shell 或窗口句柄。请求仅携带有界的视图名、标题、尺寸、置顶状态和 JSON 上下文。
+`PackageFrame` 只允许主页面申请第二视图；Rust 从已完成身份确认的当前包实例取得入口和绑定 token，创建同一 App 拥有的透明、无装饰 `module-surface` 原生窗口。`ModuleSurfaceApp` 作为通用 iframe 容器重新加载该包的前端，由包根据上下文选择业务视图。框架不导入具体业务组件，不接受模块提供的任意 URL、HTML、shell 或窗口句柄。请求仅携带有界的视图名、标题、尺寸、置顶状态和 JSON 上下文。
 
 第二视图借用主页面的同一 worker，不调用包打开、激活、恢复或停止接口；关闭第二视图仅销毁窗口，因此不会清空其业务计时。主模块关闭、停用或切换包时撤销绑定并关闭第二视图。当前宿主同时维护一个第二视图；重复打开相同绑定与参数会聚焦原窗口，改变绑定或参数会替换视图。Rust 校验原生窗口身份、当前 generation 与包 token，iframe 桥接同时校验来源、编译身份和 generation；迟到请求不得控制替代窗口或其他模块。
 
-原生窗口可置顶、拖动和调整大小，尺寸与位置受显示器可用区域约束，不提供鼠标穿透。排名、筛选、背景不透明度和人物快照属于模块展示层；累计与计时继续以 worker 返回快照为准。塔防 0.8.0 在模块内部共享多榜投影逻辑，按已选工作、伤害属性或职业从累计快照派生榜单，不从滚动明细重算历史。打开上下文可携带模块自有筛选，模块两端严格校验，宿主仍只处理通用有界 JSON，不理解具体筛选字段。通用原生链路已验证，App 0.18.0 与塔防 0.8.2 已分别发布；新业务布局在实际游戏上的视觉效果仍待验收，发布不改变个人选择。
+原生窗口可置顶、拖动和调整大小，尺寸与位置受显示器可用区域约束，不提供鼠标穿透。业务布局、筛选和显示快照由模块负责；打开上下文可携带模块自有参数，模块两端严格校验。宿主只处理通用有界 JSON，不理解具体业务字段。通用窗口链路与各模块的视觉效果分别验证，既有结果保留在历史记录中。
 
 ## 静态风格与旧配置边界
 
@@ -94,7 +94,7 @@ OpenDesk 0.9.0 移除背景导入、背景显示、粒子和氛围调节，设�
 
 既有六种风格保留，新增 `mint`“薄荷奶油”，建议浅色，以静态浅粉/薄荷渐变、深青文字、圆角卡片、中心内容列与轻导航呈现；选择风格不改主题，深色与石墨夜保留各自语义色。`glass` 仍显示为“深海透明”，采用深蓝黑半透明、青色细边、低圆角紧凑分区和顶部标签栏。`surfaceEffects` 继续作为 protocol 1 的可选兼容字段，当前宿主仅按风格生成固定材质与透明度描述，关闭表面动效；没有用户背景图片、材质、浓度或氛围设置。消息不含图片 ID、路径、data URL 或图片字节。
 
-八种风格由 `SUPPORTED_UI_STYLES` 与显式 preset 管理。0.21.0 新增 `report`「数据简报」，使用顶部横向导航、暖灰纸面、黑色标签、橙色强调与细线表格，建议沙砾配色；其他配色继续独立生效。Rust 保存新枚举，设置预览与 SDK 消息沿用已有链路。共享样式进入模块构建指纹，塔防 0.10.1 与 AI 0.5.2 已从干净提交构建并独立发布。原有薄荷风格及 0.1.9 等历史包保持原身份；App 升级仍保留用户固定选择，模块内部采用新风格需要手动选择支持它的新包。旧 SDK 可忽略或回退未知风格，协议与基础 theme 契约不变。
+八种风格由 `SUPPORTED_UI_STYLES` 与显式 preset 管理。0.21.0 新增 `report`「数据简报」，使用顶部横向导航、暖灰纸面、黑色标签、橙色强调与细线表格，建议沙砾配色；其他配色继续独立生效。Rust 保存新枚举，设置预览与 SDK 消息沿用已有链路。共享样式进入模块构建指纹。历史塔防 0.10.1 与 AI 0.5.2 曾采用该样式并独立发布，其发布身份保留于历史；App 升级仍保留用户固定选择，模块内部采用新风格需要手动选择支持它的新包。旧 SDK 可忽略或回退未知风格，协议与基础 theme 契约不变。
 
 模块 iframe 固定填满主内容区的剩余空间，内部 body 自行滚动；宿主不测量业务 DOM。设置变化不改变模块身份、版本选择或业务数据。
 
@@ -134,7 +134,7 @@ App 设置只显示角色卡和「不启用宠物」，不复制宠物菜单。�
 
 `scripts/module-pack.mjs` 负责独立 Vite 构建、worker 冻结、真实冻结 worker 验证和 ZIP 打包，`module-pack-archive.py` 只封装普通文件。摘要放在外部索引，不进入包内自引用。
 
-`scripts/distribution.mjs` 统一校验公开模块白名单、测试模块排除和实际随附目录。`npm run build:module -- tower-assistant` 按当前 manifest 输出独立的 `dist/modules/tower-assistant/0.10.1/`；`virtual-partner`、`ai-workbench` 和 `media-manager` 分别输出 0.8.2、0.5.2 与 0.3.1。AI 工作台 0.5.2 已独立发布。正式 App 0.21.0 仅随附塔防 0.10.1，并写入 `dist/app-build.json`，记录源码身份与产物清单。模块 smoke 从本地 fixture baseline 预置测试台，再验证版本切换，不要求把它放回正式随附清单。
+`scripts/distribution.mjs` 统一校验公开模块白名单、测试模块排除和实际随附目录。`npm run build:modules` 为当前空随附清单生成 `dist/bundled-modules/app-manifest.json`；独立包例如 `npm run build:module -- program-index` 按其 manifest 输出 `dist/modules/program-index/0.1.3/`。App 构建写入 `dist/app-build.json`，记录源码身份与产物清单。模块 smoke 在独立数据根显式导入 fixture 后验证版本切换，不依赖任何正式业务包。
 
 `npm run test:architecture` 检查 `apps/` 以及公开分发清单中外部插件的 `integrations/opendesk`，因此不会扫描未登记的本机插件目录。模块包装前端遵守宿主的静态导入、Tauri 适配器和全局注册边界；作品管理器原应用内部的兼容 DOM/全局接口仍由插件自己的回归约束，不被误当作 OpenDesk 公共 API。CI 另以独立 Windows job 编译并测试 Rust 宿主，以及使用作品管理器锁定环境运行其完整 Python/JavaScript 与适配器回归。
 
@@ -146,8 +146,8 @@ App 设置只显示角色卡和「不启用宠物」，不复制宠物菜单。�
 
 范围是本地导入和版本选择，不包含在线市场、远程自动更新、签名信任链或数据降级系统。详细格式见[模块包契约](module-packages.md)。
 
-## AI 工作台与只读工具扩展（本地 0.19.0）
+## 可选跨页签工具扩展
 
-AI 会话、模型适配和本地代理属于独立 ai-workbench Web App 包；宿主增加可选 ModuleToolsClient，负责显式目录、原生授权、当前运行实例与版本身份校验。Python 通用凭据服务提供 Windows DPAPI，AI 业务只保存引用。首版仅允许已打开目标的无参数只读工具，没有跨插件无界面租约或通用 MCP 服务。权限、退出和 API 边界见 [AI 工作台](ai-workbench.md)，旧 API1/2 包继续兼容。
+宿主的可选 ModuleToolsClient 负责显式工具目录、原生授权、当前运行实例与版本身份校验，不持有 AI 会话或模型业务。通用凭据服务提供 Windows DPAPI，业务模块只保存引用。旧 API 1/2 包继续兼容。只读工具沿用 `tools.describe`，扩展调用、参数约束和分级审批见 [DSH × OpenDesk 页签操控链路](dsh-opendesk-automation-plan.md)；AI 工作台退役不删除其他模块仍使用的通用契约。
 
-本地 0.19.1 引入的功能页容器精简已随正式 0.19.3 交付：模块页面隐藏重复面包屑，PackageFrame 就绪后不再显示重复版本横条；加载/失败保留明确反馈，版本归功能管理展示。品牌区保留风格快捷入口。主内容面和 iframe 仍固定占据剩余空间，不测量业务 DOM；二次元/薄荷内容面板、内层卡片与按钮的圆角分层收敛。共享样式由正式塔防 0.9.3 与 AI 0.4.4 采纳；用户旧选项及私有插件不被自动改写。AI 的侧栏宽度、Markdown 排版和终态事件一致性属于插件自身，不增加通用宿主业务状态。
+历史 0.19.1 引入的功能页容器精简已随正式 0.19.3 交付：模块页面隐藏重复面包屑，PackageFrame 就绪后不再显示重复版本横条；加载/失败保留明确反馈，版本归功能管理展示。品牌区保留风格快捷入口，主内容面和 iframe 固定占据剩余空间，不测量业务 DOM。二次元/薄荷面板与控件的圆角分层收敛；当时共享样式由塔防 0.9.3 与 AI 0.4.4 采纳，用户旧选项及私有插件未被自动改写。

@@ -73,4 +73,4 @@ npm run test:partner
 npm run build:module -- virtual-partner
 ```
 
-构建命令将 0.8.2 包输出到 `dist/modules/virtual-partner/0.8.2/`。各本地开发包保留在原版本目录中。App 默认只随附塔防，虚拟伙伴单独分发。公开版本见[下载索引](downloads.md)。
+构建命令将 0.8.2 包输出到 `dist/modules/virtual-partner/0.8.2/`。各本地开发包保留在原版本目录中。当前 App 随附清单为空，虚拟伙伴继续单独分发。公开版本见[下载索引](downloads.md)。

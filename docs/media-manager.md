@@ -27,7 +27,7 @@
 
 开发、独立启动、合成数据测试、Python 锁文件及依赖初始化详见[插件 README](../plugins/media-manager/README.md)。主仓 `.local/dev.json` 可配置 `mediaManagerPython`，也可使用环境变量 `OPENDESK_MEDIA_MANAGER_PYTHON`。统一命令 `npm run build:module -- media-manager` 输出 `.ndpkg`、`manifest.json`、`SHA256SUMS` 到 `dist/modules/nimda-workspace/<版本>`。
 
-插件 source 元数据读取 OpenDesk 的实际 Git 身份。旧 Nimda 的 Git 历史含真实资料，保留在本机备份，不作为子模块或历史合并导入主仓。既有模块 ID 不变；更新独立 manifest 即可，不要求每次升级宿主。主仓公开分发清单允许独立发布本插件，App 默认随附内容仍只含塔防助手。
+插件 source 元数据读取 OpenDesk 的实际 Git 身份。旧 Nimda 的 Git 历史含真实资料，保留在本机备份，不作为子模块或历史合并导入主仓。既有模块 ID 不变；更新独立 manifest 即可，不要求每次升级宿主。主仓公开分发清单允许独立发布本插件；当前 App 随附清单为空，作品管理器继续通过独立包导入。
 
 ## SVN 数据布局与迁移
 

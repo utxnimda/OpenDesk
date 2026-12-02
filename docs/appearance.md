@@ -98,7 +98,7 @@ App 内用角色卡选择阿宝、阿沐或「不启用宠物」，点击立即�
 
 ## 兼容与扩展
 
-SDK 的 `SUPPORTED_APPEARANCES` 管理配色，`SUPPORTED_UI_STYLES` 管理含 `mint` 的七种风格。protocol 1 的可选 `uiStyle` 缺失或未知时在对应 SDK 中回退为 `simple`；旧包可以忽略。基础 `theme` 始终保持 light/dark 兼容，graphite 使用 dark，既有 `nimdadesk:hello` / `nimdadesk:connect` 消息标识不变。共享 CSS 与 SDK 变更对应塔防 0.1.8、本地测试台 fixture 开发版本 1.0.7；公开范围仍只含塔防，测试台不公开。既有塔防 0.1.7 不覆盖，用户固定选择保留，需在「功能管理」手动选中已安装的 0.1.8 才能得到模块内部的薄荷样式。
+SDK 的 `SUPPORTED_APPEARANCES` 管理配色，`SUPPORTED_UI_STYLES` 管理包含 `mint` 与 `report` 的八种风格。protocol 1 的可选 `uiStyle` 缺失或未知时在对应 SDK 中回退为 `simple`；旧包可以忽略。基础 `theme` 始终保持 light/dark 兼容，graphite 使用 dark，既有 `nimdadesk:hello` / `nimdadesk:connect` 消息标识不变。共享 CSS 与 SDK 为支持这些字段的模块提供对应样式；宿主不改写旧包的内部界面。当前 App 随附清单为空，独立模块由用户导入并选择版本；测试台只用于本地验证。
 
 `surfaceEffects` 继续保留协议兼容，但当前宿主只根据所选风格生成固定表面描述，没有用户材质、浓度或动效调节。深海透明使用静态深蓝黑半透明表面，其余使用对应静态样式；宿主不发送背景图片、路径、图片 ID、data URL 或宠物资源。SDK 对旧消息字段继续作有界解析，不能据此推断当前应用仍有背景与氛围功能。
 

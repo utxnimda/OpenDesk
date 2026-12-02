@@ -32,8 +32,8 @@ function showFeatureHistory(id: string) {
 
     <div v-if="mismatch" class="alert alert-error" role="alert"><strong>前端与桌面宿主版本不匹配</strong><span>前端 v{{ version.appVersion }}，桌面宿主 v{{ hostVersion }}。请重新构建并启动配套版本。</span></div>
 
-    <section class="panel" aria-label="当前功能版本">
-      <div class="panel-heading"><div class="panel-title"><Layers :size="17" /><h3>当前功能版本</h3></div><span class="panel-caption">功能 ID 保持稳定，版本独立递增</span></div>
+    <section class="panel" aria-label="功能版本历史">
+      <div class="panel-heading"><div class="panel-title"><Layers :size="17" /><h3>功能版本历史</h3></div><span class="panel-caption">包含已停用功能；可用页签以功能管理为准</span></div>
       <div v-if="version.features.length" class="feature-table-wrap"><table class="feature-table"><thead><tr><th scope="col">功能 / 稳定 ID</th><th scope="col">所属模块</th><th scope="col">功能版本</th><th scope="col">最近更新于</th><th scope="col"><span class="visually-hidden">历史记录</span></th></tr></thead><tbody><tr v-for="feature in version.features" :key="feature.id"><th scope="row"><strong>{{ feature.name }}</strong><code>{{ feature.id }}</code></th><td>{{ feature.module }}</td><td><span class="feature-version">v{{ feature.version }}</span></td><td>应用 v{{ feature.updatedIn }}</td><td><button class="history-link" :aria-label="`查看${feature.name}的迭代记录`" @click="showFeatureHistory(feature.id)">查看迭代<ArrowDown :size="12" /></button></td></tr></tbody></table></div>
       <p v-else class="empty-version-data">此构建未附带功能版本记录。</p>
     </section>
