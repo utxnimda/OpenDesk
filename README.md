@@ -327,7 +327,7 @@ docs/                             工程规范、架构和验证
 
 虚拟伙伴 0.8.2 可自定义人格、通过 API 聊天，并在多个话题之间保留本地记忆。搭配 OpenDesk 0.20.1 可以使用桌宠头像。「记忆簿 → 外出经历」保留读过的 B 站视频、出处和草稿。可以带回来评原文让伙伴拟回复，再自行到 B 站发表。B 站自动评论和收件箱自动回复已暂缓。页签可用 `npm run build:module -- virtual-partner` 单独构建。[使用说明](docs/virtual-partner.md)
 
-准备开发时，从[虚拟伙伴开发手册](docs/virtual-partner-development.md)的 OpenAI 实机验收与第一轮工单开始。
+从当前源码构建的 0.9.1 可在读后留下一个问题，下次用当前模型跟进，并在私聊里查看来源与后来读到的资料。[虚拟伙伴开发手册](docs/virtual-partner-development.md)
 
 ## AI 工作台独立页签
 

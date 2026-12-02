@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from apps.features.virtual_partner.backend.service import PartnerService
+from apps.features.virtual_partner.backend.store import PartnerStore
 from opendesk_worker.protocol import ProtocolError
 
 
@@ -34,7 +35,7 @@ class CatalogJobTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.connection = SlowCatalog()
-        self.service = PartnerService(Path(temp.name), self.connection)
+        self.service = PartnerService(PartnerStore(Path(temp.name)), self.connection)
         self.addCleanup(self.service.close)
         self.addCleanup(self.connection.release.set)
 

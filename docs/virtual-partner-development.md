@@ -1,5 +1,39 @@
 # OpenDesk 虚拟伙伴开发手册
 
+## 当前开发入口（2026-12-02）
+
+虚拟伙伴的源码包版本为 0.9.1，最近公开包为 0.8.2。0.9.1 沿用本地验证包 0.9.0 的功能，并使用独立包版本记录源码提交。已有伙伴继续使用模块数据根下的 `partner.sqlite3`，由一个 worker 持有数据库。0.9.0 起保留 `hostApi: 1` 和 `dataSchema: 1`，新增放下待查问题的页签方法。
+
+- **记忆归伙伴。** `PartnerStore` 管理角色 ID、私聊、记忆修订和召回。它用同一条 SQLite 连接装配外出记录和调度。外出记录负责保存已读资料、来评和草稿，也负责忘记一条见闻时清除关联内容。切换 API 只改模型连接。[store.py](../apps/features/virtual_partner/backend/store.py) · [outings.py](../apps/features/virtual_partner/backend/outings.py)
+- **每次思考都有明确输入。** 私聊由存储选出相关记忆，再由 `reply_to_chat` 组装人格与近期对话。首次阅读走 `reflect_on_read`，有待查问题时走 `decide_followup`，手动带回来评时走 `draft_comment`。这些入口共用 `ReplyModel.reply`，各自只传本次需要的资料。[thinking.py](../apps/features/virtual_partner/backend/thinking.py) · [provider.py](../apps/features/virtual_partner/backend/provider.py)
+- **外出按真实结果留痕。** `OutingActivity` 负责一次外出的选题、读取、拟稿与停止。读到 B 站详情就先保存来源，随后模型可以拟稿或略过。拟稿失败仍能在记忆簿查到读过的条目。页签可见性和数据库中的时间、次数预算共同决定何时能开始自动外出。[outing_activity.py](../apps/features/virtual_partner/backend/outing_activity.py) · [outing_schedule.py](../apps/features/virtual_partner/backend/outing_schedule.py)
+- **worker 入口装配依赖。** `register` 在首次业务调用时建立存储和模型连接，交给 `PartnerService`。服务协调 RPC、进行中的对话和退出。记忆簿、外出和私聊共用这个实例。[service.py](../apps/features/virtual_partner/backend/service.py)
+
+### 0.9.0 的外出跟进
+
+伙伴同时保留一个想继续查的问题。首次阅读可以在拟稿的同一轮推理里提出问题，并从实际读到的标题或简介摘取关键词。问题与来源在同一笔外出完成事务中保存。下一次获准外出时，worker 用兴趣和关键词筛选尚未读过的热门条目。有候选才请当时选定的模型决定是否继续、暂缓或放下；继续时只接受本轮候选的 BV 号。读到新条目的详情并再次匹配关键词后，才把问题记为已跟进。当次已用的模型调用不会再用于拟评论。
+
+`partner.outing.state` 返回可选的 `followup`，包含问题、状态、发起问题的来源，以及完成时实际读到的条目。`partner.outing.followup.abandon` 按来源 ID 放下待查问题。完成或放下后，下一个新问题可以替换这条记录。在私聊询问进展时，引用可以定位到来源和结果。任一处阅读被忘记时，SQLite 触发器一并清理跟进记录；旧版页签执行遗忘也会触发。[跟进存储](../apps/features/virtual_partner/backend/followups.py) · [外出执行](../apps/features/virtual_partner/backend/outing_activity.py)
+
+**0.9.0 本地验收（2026-12-02）。** 伙伴后端 88 项回归通过。使用 0.9.0 和 0.8.3 两个实际包内的 worker，分别在合成存档上启动，共五次。两个回环模拟 API 实收四次私聊请求。切换模型、重启、另开话题后仍能召回同一问题和来源；写入匹配的合成阅读后，聊天回合引用来源和实际结果。再用 0.8.3 忘记来源，重开 0.9.0 后确认独立的结果阅读仍可查看，原念头、来源标题及旧回复的测试标记均不再发给模型。0.9.0 本地包 SHA-256 为 `19a345c49b9491054e2a774e28a030b70a1cd56084b6a50fc8611d566a26fe10`。
+
+另从源码 worker 的正式 RPC 走通两次外出。公开站点和两个 SSE 模型都由本机回环服务提供合成响应。模型 A 在首次阅读后提出问题；重启并切换到 B 后，无候选的一次外出没有调用模型。下一次由 B 选取合格候选，取得与列表预告不同的详情后，SQLite 记录实际结果。两模型各收到一次推理请求，均未收到私聊、分享、兴趣或角色设置中的私人测试标记。
+
+### 0.8.3 的本地验证（2026-12-02）
+
+伙伴后端 71 项测试通过，含拟稿途中关闭后保留已读资料、丢弃迟到草稿的回归。用正式 0.8.2 标签源码、0.8.3 开发源码、再用 0.8.2 源码打开同一份合成数据库，核对了角色与话题 ID、记忆修订、两版写入的外出与回复草稿，以及遗忘后的召回。
+
+从本地 0.8.3 包解出 `module-worker.exe`，通过正式 RPC 配置两个回环模拟 API。第一份 API 收到本轮相关记忆，切换第二份 API、重启 worker 并新建话题后，第二个模型也收到同一条记忆。执行遗忘后，第三次实际发出的请求已无该条原文及唯一标记。两次启动返回相同角色 ID。本次验证使用合成数据，未运行原生桌面界面或第三方模型。归档 SHA-256 为 `2f29c937bc77e3d1e9056a277ed21bf338f27e7073e75e821a280ee960959b70`。
+
+### 下一轮的顺序（待实现）
+
+1. **再接一种新的思考方式。** 自带兼容 API 的用户可继续用「伙伴设置 → 模型连接」。若接 DSH，可从官方 SDK 做一个仅推理的适配器，向它提供同一份受限上下文。先验收流式回复、取消、错误和遗忘后的新一轮，再考虑增加工具。DSH 有自己的会话日志，需明确隔离与保留策略，避免已忘记的资料通过 DSH 历史重返对话。大肥鱼可作为人格与外出体验的参考。当前伙伴尚未接入 DSH。[DSH Python SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.zh.md) · [大肥鱼](https://github.com/SAKURAfan1023/dafeiyu-bot)
+2. **逐个增加行动渠道。** 先为一个指定站点增加只读来源，再选支持授权发布的渠道做留言。每条动作要能核对来源、目标、发送状态和回执；发送超时先核对结果，避免重复留言。跨到后台活动时仍只用一个数据拥有者，并明确关页签、停用模块和退出宿主的行为。
+
+SQLite 已满足单机伙伴的持久记忆。需要指定其他数据库时，先确定目标库和部署方式，再在存储侧实现相同的身份、事务、去重和遗忘约束。迁移验收应在合成旧库上核对角色、来源与修订记录；模型连接可独立更换。
+
+## 历史开发与验收记录
+
 **开工基线：2026-11-02，独立页签 `virtual-partner` 0.1.0。** 本手册用于接下来的开发和验收。第一项工作是在本机导入现有包，用 OpenAI API 完成一次真实对话。第一轮功能迭代让伙伴有可辨认的说话方式，能记住一件有来源的经历，隔天在合适的话题里自然提起。社交账号、后台活动、桌宠形象和直播分阶段接入。
 
 **第一轮进度（2026-11-02）**：P1–P3 已进入本地包 **0.2.0**。现可编辑三组以内的语气示例，确认或略过一条来自用户原话的偏好建议，并将带标题、可选摘录和个人感想的见闻保存到私聊近况中。试用新功能可直接在「功能管理」导入 0.2.0。[使用步骤](virtual-partner.md)
@@ -23,7 +57,7 @@
 | 改动 | 首先阅读 |
 |---|---|
 | 页签身份、宿主可调用的方法 | [模块清单](../apps/features/virtual_partner/manifest.json)、[模块包契约](module-packages.md) |
-| 对话发起、取消、任务状态、组装角色指令 | [service.py](../apps/features/virtual_partner/backend/service.py) |
+| 对话发起、取消和任务状态；角色指令与本轮资料 | [service.py](../apps/features/virtual_partner/backend/service.py) · [thinking.py](../apps/features/virtual_partner/backend/thinking.py) |
 | 角色、话题、回合、记忆、召回及修订 | [store.py](../apps/features/virtual_partner/backend/store.py) |
 | OpenAI 请求、凭据、流解析与失败处理 | [provider.py](../apps/features/virtual_partner/backend/provider.py) |
 | 设置、聊天状态、记忆来源展示 | [PartnerSettings.vue](../apps/features/virtual_partner/frontend/PartnerSettings.vue)、[usePartner.ts](../apps/features/virtual_partner/frontend/usePartner.ts)、[MemoryBook.vue](../apps/features/virtual_partner/frontend/MemoryBook.vue) |
@@ -35,7 +69,7 @@
 3. 输入「记住：我的测试画稿叫纸船」，检查记忆簿中的原话。另开话题询问“我的测试画稿叫什么？”，确认收到真实回答、能查看本次参考的记忆。再把纸船改成纸鸢，重启后验证新称呼，并另外测试忘记后不会重放旧称呼。验收依据包括实际送出的受控测试上下文和持久化结果，不能只凭模型碰巧答对。
 4. 使用同一个测试账户检查停止；用模拟服务复现拒绝认证、限流、连接中断、截断流和重复提交。分别记录是否发出请求、是否收到完整回复、是否写入历史。记录模型 ID、日期、版本和结果，使用合成内容；日志和截图排除密钥与真实私聊。真实调用有费用，由测试者显式发起。
 
-**文本模型路线固定为 OpenAI API。** 沿用现有 `POST /v1/chat/completions` 与 `stream: true`。人格指令由模块组装，召回记忆作为有来源的资料随本轮消息传入。现有代码要求非空文本、正常 `finish_reason=stop` 和 `[DONE]` 一起构成成功；缺少终态、取消、超时要向界面返回各自的结果。保留现有本地测试服务即可做日常回归。开工不需要接第二个文本模型服务商，也不需要为了改人格先迁移到另一种 OpenAI 接口。[OpenAI Docs：Chat Completions 流事件](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events)
+**0.1.0 的验收基线使用 OpenAI API。** 当时采用 `POST /v1/chat/completions` 和 `stream: true`。人格指令由模块组装，召回记忆随本轮消息传入。兼容 API 的回归检查要求非空文本、正常 `finish_reason=stop` 和 `[DONE]` 一起构成成功。缺少终态、取消和超时各有独立结果。[OpenAI Docs：Chat Completions 流事件](https://developers.openai.com/api/reference/resources/chat/subresources/completions/streaming-events)
 
 ## 3. 第一轮迭代：小满有自己的近况
 

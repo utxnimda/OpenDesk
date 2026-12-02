@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "virtual-partner",
   "label": "虚拟伙伴",
-  "version": "0.8.2",
+  "version": "0.9.1",
   "hostApi": 1,
   "target": "windows-x64",
   "frontend": "frontend/index.html",
@@ -16,7 +16,8 @@
     "partner.share", "partner.experience.edit", "partner.experience.remove",
     "partner.outing.state", "partner.outing.interests", "partner.outing.start",
     "partner.outing.run", "partner.outing.schedule", "partner.outing.tick",
-    "partner.outing.memories", "partner.outing.forget", "partner.outing.replies", "partner.outing.reply"
+    "partner.outing.memories", "partner.outing.forget", "partner.outing.replies", "partner.outing.reply",
+    "partner.outing.followup.abandon"
   ],
   "dataSchema": 1,
   "source": {"commit": null, "dirty": true}

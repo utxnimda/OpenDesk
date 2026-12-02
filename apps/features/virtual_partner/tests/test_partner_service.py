@@ -8,6 +8,7 @@ import unittest
 from uuid import uuid4
 
 from apps.features.virtual_partner.backend.service import PartnerService
+from apps.features.virtual_partner.backend.store import PartnerStore
 from opendesk_worker.protocol import ProtocolError, parse_request, read_frames
 
 
@@ -35,7 +36,7 @@ class PartnerServiceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.provider = ControlledConnection()
-        self.service = PartnerService(Path(self.temp.name), self.provider)
+        self.service = PartnerService(PartnerStore(Path(self.temp.name)), self.provider)
         self.addCleanup(self.service.close)
         self.topic = self.service.state({})["currentTopicId"]
 
