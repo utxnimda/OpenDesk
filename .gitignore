@@ -9,6 +9,8 @@ data/
 .venv/
 .venvs/
 plugins/media-manager/apps/framework/backend/build/
+# Local copies of the media manager's private SVN maintenance records.
+/plugins/media-manager/legacy-documents/
 workspaces/
 runtime/
 run/

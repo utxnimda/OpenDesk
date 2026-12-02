@@ -75,7 +75,7 @@ npm run build:module -- media-manager
 & ./plugins/media-manager/scripts/build-desktop.ps1 -SkipDependencyInstall
 ```
 
-页签产物位于 `dist/modules/nimda-workspace/0.3.1/`，包括 `.ndpkg`、`manifest.json`、`SHA256SUMS`；版本来自 `integrations/opendesk/manifest.json`。构建 Python 也可通过主仓 `.local/dev.json` 的 `mediaManagerPython` 指定。独立桌面包输出到 `dist/plugins/media-manager/standalone/MediaManager` 和对应 ZIP；旁边使用 `media-manager-desktop.yaml`，只记录外部工作区入口。独立包的本机启动配置不应作为通用发布默认配置。
+页签产物位于 `dist/modules/nimda-workspace/<版本>/`，包括 `.ndpkg`、`manifest.json`、`SHA256SUMS`；版本来自 `integrations/opendesk/manifest.json`。构建 Python 也可通过主仓 `.local/dev.json` 的 `mediaManagerPython` 指定。独立桌面包输出到 `dist/plugins/media-manager/standalone/MediaManager` 和对应 ZIP；旁边使用 `media-manager-desktop.yaml`，只记录外部工作区入口。独立包的本机启动配置不应作为通用发布默认配置。
 
 新增兼容能力升 minor，修复升 patch，不兼容变化单独升级并说明迁移。模块版本、宿主 API 和数据 schema 分别维护；同 ID/版本不同摘要不能覆盖。源码、正式发布来源及附件统一由 OpenDesk 主仓记录，原 Nimda 的旧 Git 历史和私人运行报告不嵌入主仓。构建、提交、推送和发布是独立步骤。
 
