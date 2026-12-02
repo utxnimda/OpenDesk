@@ -2,6 +2,19 @@
 
 # 验证记录
 
+## 2026-12-03 · OpenDesk 0.24.0 和作品管理器 0.3.3 正式发布
+
+- 两个发布标签均指向干净构建提交 [`4af739d`](https://github.com/utxnimda/OpenDesk/commit/4af739d057c38fe13e9868ec62b46601b9708066)。App 的随附清单为空。作品管理器单独提供 Windows x64 的 `.ndpkg`，包身份为 `nimda-workspace@0.3.3`。
+- 远端附件已逐一下载并与审核后的文件核对大小和 SHA-256，[OpenDesk 0.24.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.24.0) 共 5 个附件，[作品管理器 0.3.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.3) 共 4 个附件。
+- 本地全量检查、类型及架构检查、作品管理器专项回归通过。正式宿主通过桌面启动、IPC 和 worker 生命周期测试。已下载的便携 ZIP 内 61 个文件逐项比对 SHA-256，作品管理器包内 370 个文件通过 CRC 校验，冻结 worker 的身份、HTTP 鉴权及退出验证通过。未执行全新机器安装／卸载测试。
+- [构建提交主线检查](https://github.com/utxnimda/OpenDesk/actions/runs/46919257977)和[App 标签检查](https://github.com/utxnimda/OpenDesk/actions/runs/46923308028)的桌面与作品管理器专项通过，全量检查复现了[此前已有的三项 UE 启动器测试失败](https://github.com/utxnimda/OpenDesk/actions/runs/46867391445)。[作品管理器标签检查](https://github.com/utxnimda/OpenDesk/actions/runs/46923307471)首次专项通过，全量及 Rust 检查遇到本地回环连接和测试进程初始化失败，已重新运行失败作业。
+
+| 下载文件 | SHA-256 |
+|---|---|
+| `OpenDesk_0.24.0_x64-setup.exe` | `2f47d7bc40ef5936fe38901935764f2dbee73654aabbebff28afeffd5c81aba4` |
+| `OpenDesk_0.24.0_windows-x64_portable.zip` | `96b898365f5bf0756309f9bcd3f67bef21bca37357dacc683adf4886312bcbdf` |
+| `nimda-workspace-0.3.3.ndpkg` | `d68059d451f87a1d8e33b08fed0e9313cff53cfc62b9cd970498ba0b418722b7` |
+
 ## 2026-12-02：停止开发塔防助手与 AI 工作台（本地 0.24.0）
 
 - **已实现**：按本次明确要求删除 `tower-assistant`、`ai-workbench` 的源码、专用测试和专用文档，移除构建注册、检查入口及公开分发资格，默认 App 的 `bundledModules` 为空。作品管理器、虚拟伙伴、DeepSeek Harness、UE 启动器、程序索引和通用页签契约保留。宿主按 `version:prepare` 记录 0.24.0 / `core.module-packages` 0.12.0；版本页明确展示功能历史，旧 ID 和发布事实不等于仍提供功能。

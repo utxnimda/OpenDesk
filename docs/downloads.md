@@ -1,8 +1,8 @@
 # App 与页签下载
 
-2026-12-02 已停止开发并从当前源码与分发清单移除塔防助手、AI 工作台；本地 0.24.0 不随附业务页签，尚未发布。下方旧 App 下载属于历史产物，可能仍含已停止维护的塔防包。本轮未改写远端 Release 或 Git 历史。
+最新 Windows x64 宿主为 [OpenDesk 0.24.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.24.0)。安装器、便携包均不随附业务页签。[作品管理器 0.3.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.3) 单独下载，打开「功能管理 → 导入 .ndpkg」即可安装。塔防助手和 AI 工作台已退出当前分发清单。
 
-2026-12-02 已公开 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 和[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。宿主与 DSH 的构建来源为干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341`，程序索引为干净提交 `78514d9e72dae96be337e845e778a32f8bfce02d`。GitHub 的最新版本为 App 0.23.0。三个 Release 的 14 个附件均已从远端重新下载，逐一核对大小和 SHA-256。
+2026-12-02 已公开 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 和[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。宿主与 DSH 的构建来源为干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341`，程序索引为干净提交 `78514d9e72dae96be337e845e778a32f8bfce02d`。此次发布时，GitHub 最新版本为 App 0.23.0。三个 Release 的 14 个附件均已从远端重新下载，逐一核对大小和 SHA-256。
 
 2026-11-25 已公开 [OpenDesk 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0)、[DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 与 [塔防山贼助手 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)。App 仅随附塔防 0.10.3，DeepSeek Harness 0.4.1 独立下载导入。App 0.22.0 从干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb` 构建，两个模块包保持其真实干净构建来源 `d57e300f580329113fcae9e9c8388cc3b07e6502`；全部 14 个远端附件已重新下载并逐项核对大小与 SHA-256。
 
@@ -14,6 +14,7 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 
 | 版本 | Windows x64 下载 | 随附页签 |
 |---|---|---|
+| [OpenDesk 0.24.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.24.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.24.0/OpenDesk_0.24.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.24.0/OpenDesk_0.24.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.24.0/SHA256SUMS.txt) | 无 |
 | [0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/OpenDesk_0.23.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/OpenDesk_0.23.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.3 |
 | [0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/OpenDesk_0.22.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/OpenDesk_0.22.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.3（与独立包一致）；DeepSeek Harness 0.4.1 独立下载 |
 | [0.21.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.21.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/OpenDesk_0.21.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/OpenDesk_0.21.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.1（与独立包一致） |
@@ -59,9 +60,10 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 
 | 版本 | 独立下载 | 契约 |
 |---|---|---|
+| [作品管理器 0.3.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.3) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fnimda-workspace%2Fv0.3.3/nimda-workspace-0.3.3.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fnimda-workspace%2Fv0.3.3/SHA256SUMS.txt) | Windows x64、hostApi 2、dataSchema 1 |
 | [0.3.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.1) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fnimda-workspace%2Fv0.3.1/nimda-workspace-0.3.1.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fnimda-workspace%2Fv0.3.1/SHA256SUMS.txt) | Windows x64、hostApi 2、dataSchema 1；需要 OpenDesk 0.16.0 或兼容更新版本 |
 
-作品管理器保留原界面、嵌入页签与完整弹窗，连接用户指定的外部工作区。本次公开附件为标准页签包，不含真实资料、本机连接设置或独立 MediaManager.exe ZIP。包 SHA-256 为 `a47b0681b9791e58225a626f9af57f894540d2306baf58b6e92e2862db498f18`。本地开发 0.3.0 原包保留，正式版采用新的 0.3.1 身份。
+作品管理器保留原界面、嵌入页签与完整弹窗，连接用户指定的外部工作区。0.3.1 公开附件为标准页签包，不含真实资料、本机连接设置或独立 MediaManager.exe ZIP。包 SHA-256 为 `a47b0681b9791e58225a626f9af57f894540d2306baf58b6e92e2862db498f18`。本地开发 0.3.0 原包保留，正式版采用新的 0.3.1 身份。
 
 
 ## 维护方式

@@ -1,6 +1,6 @@
 # OpenDesk 发布手册
 
-2026-12-02 当前源码已移除塔防助手与 AI 工作台，默认随附清单为空。下文旧版本交付及摘要均为历史事实；后续构建只使用当前 `config/distribution.json` 中的保留模块。
+2026-12-03 已从干净提交 `4af739d057c38fe13e9868ec62b46601b9708066` 发布 [OpenDesk 0.24.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.24.0) 和独立的[作品管理器 0.3.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.3)。App 不随附业务页签。公开附件的下载地址和校验结果见[下载索引](downloads.md)及[验证记录](verification.md)。
 
 ## 2026-11-25 发布结果 · OpenDesk 0.22.0、DeepSeek Harness 0.4.1、塔防 0.10.3
 

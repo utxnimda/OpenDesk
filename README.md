@@ -1,6 +1,6 @@
 # OpenDesk
 
-**当前本地源码（2026-12-02）**：宿主 **0.24.0** 已停止开发并移除塔防助手、AI 工作台。默认 App 随附清单为空；作品管理器、虚拟伙伴、DeepSeek Harness、UE 启动器和程序索引继续按独立页签维护。本轮未发布新版本，构建与本机清理结果见[验证记录](docs/verification.md)。
+**OpenDesk 0.24.0 已发布（2026-12-03）。** Windows 安装器和便携版均不随附业务页签。塔防助手、AI 工作台已停止开发。作品管理器 0.3.3 可从「功能管理 → 导入 .ndpkg」单独安装。[下载 App 和页签](docs/downloads.md)
 
 OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk`，使用 OpenDesk 名称、构建产物和独立数据目录。本仓库从经过检查的源码快照建立全新 Git 历史，不导入旧提交、标签或生成产物。既有版本历史和验证记录保留原始名称、路径及历史含义，不能代替当前 OpenDesk 的构建与运行验证。
 
@@ -14,7 +14,7 @@ OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk
 
 面向 Windows 的本地桌面工具台，用于挂载和开发独立功能。基于 **Tauri 2 + Vue 3 / TypeScript + Python worker**，通用框架管理窗口、设置和后台通信，业务模块各自负责界面与逻辑。
 
-**最近一次历史公开宿主 [v0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)**（2026-12-02） · [下载索引](docs/downloads.md) · [更新记录](CHANGELOG.md) · [页签包](docs/module-packages.md) · [版本维护](docs/versioning.md) · [发布手册](docs/releasing.md)
+**当前正式宿主 [v0.24.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.24.0)**（2026-12-03） · [下载索引](docs/downloads.md) · [更新记录](CHANGELOG.md) · [页签包](docs/module-packages.md) · [版本维护](docs/versioning.md) · [发布手册](docs/releasing.md)
 
 ## 正式页签与本地开发测试
 
@@ -221,7 +221,7 @@ npm run dev
 
 首次运行 Rust 检查前需要 `npm run build:worker` 和 `npm run build:modules`，因为桌面构建描述引用 worker 与自带包资源。首次取得仓库应使用已有 Cargo.lock；不要在正常检查时主动更新锁文件。
 
-生产包为 `dist/OpenDesk/OpenDesk.exe`，必须连同同目录的 `opendesk-worker.exe`、`_internal` 和 `bundled-modules` 使用。便携 ZIP 应完整解压后启动，不能只复制 EXE。当前源码安装器为 `apps/framework/desktop/src-tauri/target/release/bundle/nsis/OpenDesk_0.24.0_x64-setup.exe`，0.24.0 是本轮本地退役版本，尚未公开发布。此前 0.20.1 App 及当时两个更新页签的历史记录保留。生成安装器本身不代表已安装或已签名；Git 推送不会自动上传 Release 附件。
+生产包为 `dist/OpenDesk/OpenDesk.exe`，必须连同同目录的 `opendesk-worker.exe`、`_internal` 和 `bundled-modules` 使用。便携 ZIP 应完整解压后启动，不能只复制 EXE。当前源码安装器为 `apps/framework/desktop/src-tauri/target/release/bundle/nsis/OpenDesk_0.24.0_x64-setup.exe`。正式安装器及便携 ZIP 见[下载索引](docs/downloads.md)。此前 0.20.1 App 及当时两个更新页签的历史记录保留。生成安装器本身不代表已安装或已签名；Git 推送不会自动上传 Release 附件。
 
 便携目录重建时若存在不属于本次产物清单的文件或目录，构建会在复制前拒绝，避免旧依赖或个人文件混入新包。请将旧输出移走后重新生成，或先检查并手工清理；脚本不自动删除未知内容。
 

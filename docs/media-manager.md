@@ -1,6 +1,6 @@
 # 作品管理器与本地统一工程
 
-作品管理器（原 Nimda）保留独立 UI、业务功能和原内部包名，作为 `nimda-workspace` 页签接入。显示名变更不改变方法、数据 schema、单实例锁或用户偏好键。当前公开页签为 [0.3.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.1)，要求 hostApi 2，dataSchema 1。
+作品管理器（原 Nimda）保留独立 UI、业务功能和原内部包名，作为 `nimda-workspace` 页签接入。显示名变更不改变方法、数据 schema、单实例锁或用户偏好键。当前公开页签为 [0.3.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fnimda-workspace%2Fv0.3.3)，要求 hostApi 2，dataSchema 1。
 
 ## 目录与版本库
 
