@@ -36,7 +36,8 @@
     "desktop:test": "node scripts/desktop.mjs test",
     "doctor": "node scripts/doctor.mjs",
     "test:ai": "node plugins/ai-workbench/check.mjs",
-    "test:dsh": "node plugins/deepseek-harness/check.mjs"
+    "test:dsh": "node plugins/deepseek-harness/check.mjs",
+    "test:ue-launcher": "node plugins/ue-launcher/check.mjs"
   },
   "dependencies": {
     "@lucide/vue": "1.57.0",

@@ -71,7 +71,7 @@ function provenance() {
 }
 
 let toolIdentity;
-function buildFingerprint(source, manifest, marker) {
+function buildFingerprint(source, manifest, marker, pythonPath) {
   const hash = createHash('sha256');
   const add = (name, content) => hash.update(name + '\0').update(content).update('\0');
   const visit = (directory) => {
@@ -84,6 +84,7 @@ function buildFingerprint(source, manifest, marker) {
     }
   };
   for (const directory of [source, worker, underRoot('apps/framework/module-sdk')]) visit(directory);
+  if (pythonPath) visit(underRoot(pythonPath));
   for (const file of ['apps/framework/frontend/src/styles.css', 'apps/framework/frontend/src/themes.css', 'apps/framework/frontend/src/workbench-styles.css', 'apps/framework/frontend/src/personalization.css', 'scripts/module-pack.mjs', 'scripts/distribution.mjs', 'scripts/module-pack-archive.py', 'packaging/requirements-build.txt', 'packaging/requirements-runtime.txt']) add(file, readFileSync(join(root, file)));
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   delete lock.version;
@@ -142,7 +143,7 @@ function workerEntry(definition, manifest, marker) {
     '    def identity(params):',
     '        if params:',
     '            raise ProtocolError("INVALID_PARAMS", "module.identity accepts an empty object.")',
-    `        return MethodResult({"id": ${JSON.stringify(manifest.id)}, "version": ${JSON.stringify(manifest.version)}, "hostApi": 1})`,
+    `        return MethodResult({"id": ${JSON.stringify(manifest.id)}, "version": ${JSON.stringify(manifest.version)}, "hostApi": ${manifest.webApp ? 2 : 1}})`,
     '    registry.register("module.identity", identity)',
     '',
     'if __name__ == "__main__":',
@@ -151,9 +152,14 @@ function workerEntry(definition, manifest, marker) {
   ].join('\n');
 }
 
-function verifyFrozenWorker(executable, manifest, marker) {
+function verifyFrozenWorker(executable, manifest, marker, dataDirectory) {
   const requests = [
     { protocolVersion: 1, id: 'identity', method: 'module.identity', params: {} },
+    ...(manifest.webApp ? [
+      { protocolVersion: 1, id: 'capabilities', method: 'runtime.hello', params: {} },
+      { protocolVersion: 1, id: 'webapp', method: 'module.webapp', params: {} },
+      { protocolVersion: 1, id: 'prepare', method: 'module.prepareShutdown', params: {} },
+    ] : []),
     ...(manifest.methods.includes('test.echo') ? [
       { protocolVersion: 1, id: 'echo', method: 'test.echo', params: { text: '独立模块 package verification' } },
       { protocolVersion: 1, id: 'reject', method: 'test.echo', params: { text: 7 } },
@@ -161,13 +167,21 @@ function verifyFrozenWorker(executable, manifest, marker) {
     { protocolVersion: 1, id: 'stop', method: 'runtime.shutdown', params: {} },
   ];
   const env = { ...process.env };
+  if (manifest.webApp) env.OPENDESK_MODULE_DATA_DIR = dataDirectory;
   for (const key of ['PYTHONPATH', 'PYTHONHOME', 'OPENDESK_PYTHON', 'OPENDESK_WORKER_SOURCE']) delete env[key];
   const result = spawnSync(executable, [], { input: requests.map((request) => JSON.stringify(request)).join('\n') + '\n', encoding: 'utf8', timeout: 30_000, windowsHide: true, cwd: dirname(executable), env, maxBuffer: 4 * 1024 * 1024 });
   if (result.error || result.status !== 0) throw new Error('Frozen module worker failed: ' + (result.error?.message ?? result.stderr));
   const messages = result.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
   if (messages.length !== requests.length || messages.some((message, index) => message.id !== requests[index].id || message.protocolVersion !== 1)) throw new Error('Frozen worker response correlation failed.');
   const identity = messages[0].result;
-  if (identity?.id !== manifest.id || identity.version !== manifest.version || identity.hostApi !== 1) throw new Error('Frozen worker identity does not match the package.');
+  if (identity?.id !== manifest.id || identity.version !== manifest.version || identity.hostApi !== (manifest.webApp ? 2 : 1)) throw new Error('Frozen worker identity does not match the package.');
+  if (manifest.webApp) {
+    const expected = [...manifest.methods, 'module.identity', 'module.webapp', 'module.prepareShutdown', 'runtime.hello', 'runtime.ping', 'runtime.shutdown'].sort();
+    if (JSON.stringify(messages[1].result?.capabilities?.sort()) !== JSON.stringify(expected) ||
+        !/^http:\/\/127\.0\.0\.1:\d+\//.test(messages[2].result?.url) || messages[3].result?.ready !== true) {
+      throw new Error('Frozen web app capabilities, origin or shutdown handshake failed.');
+    }
+  }
   if (manifest.methods.includes('test.echo')) {
     const echo = messages[1].result;
     if (echo?.version !== manifest.version || echo.marker !== marker || echo.text !== requests[1].params.text || !Number.isInteger(echo.pid)) throw new Error('Frozen worker did not execute the selected test implementation.');
@@ -188,7 +202,7 @@ async function buildPackage(sourceId, destination, override = {}) {
   const { marker = definition.marker, filename, ...fields } = override;
   const manifest = validateManifest({ ...original, ...fields, source: provenance() });
   const archive = join(destination, filename ?? `${manifest.id}-${manifest.version}.ndpkg`);
-  const fingerprint = buildFingerprint(source, manifest, marker);
+  const fingerprint = buildFingerprint(source, manifest, marker, definition.pythonPath);
   const cache = underRoot('.cache/module-package-cache');
   const cacheArchive = underRoot('.cache/module-package-cache', `${fingerprint}.ndpkg`);
   const cacheMetadata = underRoot('.cache/module-package-cache', `${fingerprint}.json`);
@@ -207,6 +221,7 @@ async function buildPackage(sourceId, destination, override = {}) {
   const { default: vue } = await import('@vitejs/plugin-vue');
   await build({
     configFile: false, root: join(source, 'frontend'), base: './', plugins: [vue()], envDir: false,
+    resolve: { alias: { '@opendesk/module-sdk': underRoot('apps/framework/module-sdk/src/index.ts') } },
     define: { __MODULE_ID__: JSON.stringify(manifest.id), __MODULE_VERSION__: JSON.stringify(manifest.version), __MODULE_MARKER__: JSON.stringify(marker) },
     build: { outDir: frontend, emptyOutDir: true, target: 'es2022', sourcemap: false },
   });
@@ -222,10 +237,11 @@ async function buildPackage(sourceId, destination, override = {}) {
     const pyDist = join(temporary, 'd');
     run(python, ['-X', 'utf8', '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--contents-directory', '_internal', '--name', 'module-worker',
       '--distpath', pyDist, '--workpath', join(temporary, 'w'), '--specpath', temporary,
-      '--paths', root, '--paths', worker, ...workerDataArguments(root, source, definition.workerData), entry], { env: { ...process.env, PYINSTALLER_CONFIG_DIR: join(temporary, 'c'), SOURCE_DATE_EPOCH: '1577836800', PYTHONHASHSEED: '0' } });
+      '--paths', root, '--paths', worker, ...(definition.pythonPath ? ['--paths', underRoot(definition.pythonPath)] : []),
+      ...workerDataArguments(root, source, definition.workerData), entry], { env: { ...process.env, PYINSTALLER_CONFIG_DIR: join(temporary, 'c'), SOURCE_DATE_EPOCH: '1577836800', PYTHONHASHSEED: '0' } });
     const frozen = join(pyDist, 'module-worker');
     if (!existsSync(join(frozen, 'module-worker.exe')) || !existsSync(join(frozen, '_internal/base_library.zip'))) throw new Error('Frozen worker output is incomplete.');
-    verifyFrozenWorker(join(frozen, 'module-worker.exe'), manifest, marker);
+    verifyFrozenWorker(join(frozen, 'module-worker.exe'), manifest, marker, join(temporary, 'verification-data'));
     cpSync(frozen, join(packageRoot, 'worker'), { recursive: true, dereference: false, errorOnExist: true });
   }
   writeJson(join(packageRoot, 'manifest.json'), manifest);

@@ -8,6 +8,7 @@
     "nimda-workspace",
     "ai-workbench",
     "virtual-partner",
-    "deepseek-harness"
+    "deepseek-harness",
+    "ue-launcher"
   ]
 }
