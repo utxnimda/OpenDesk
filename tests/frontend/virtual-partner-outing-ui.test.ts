@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { OutingRead, OutingRun } from '../../apps/features/virtual_partner/frontend/useOuting';
+import type { OutingFollowup, OutingRead, OutingRun } from '../../apps/features/virtual_partner/frontend/useOuting';
 import { mountPage, settle } from './virtual-partner-page-harness';
 
 const read: OutingRead = {
@@ -8,6 +8,57 @@ const read: OutingRead = {
   reason: '匹配兴趣「绘画」。', draft: '纸上的折痕也有层次。', discussion: 'draft', discussionNote: '',
 };
 afterEach(() => vi.useRealTimers());
+
+const pending: OutingFollowup = {
+  sourceId: read.id, sourceTitle: read.title, question: '为什么换种纸折痕会变浅？', keyword: '折痕',
+  status: 'pending', resultId: null, resultTitle: null,
+};
+
+it('shows the original question and abandons only its source, reconciling a lost reply', async () => {
+  let followup = {...pending};
+  let release!: () => void;
+  const worker = vi.fn(async (method: string, args: Record<string, unknown>) => {
+    if (method === 'partner.outing.state') return {latest: null, reads: [], interests: [], followup};
+    expect(method).toBe('partner.outing.followup.abandon');
+    expect(args).toEqual({sourceId: pending.sourceId});
+    await new Promise<void>(resolve => { release = resolve; });
+    followup = {...followup, status: 'abandoned'};
+    throw new Error('回执丢失');
+  });
+  const page = await mountPage(undefined, {outingWorker: worker});
+  await page.click('打开伙伴外出');
+  expect(page.root.label).toContain(pending.question);
+  expect(page.root.label).toContain(pending.sourceTitle);
+  expect(page.root.label).toContain('待跟进');
+  await page.click('放下这个念头');
+  expect(page.button('放下这个念头').disabled).toBe(true);
+  release(); await settle();
+  expect(page.root.label).toContain('已放下');
+  expect(page.root.label).not.toContain('放下这个念头');
+  expect(page.root.label).not.toContain('回执丢失');
+  expect(worker.mock.calls.map(([method]) => method)).toEqual([
+    'partner.outing.state', 'partner.outing.followup.abandon', 'partner.outing.state',
+  ]);
+});
+
+it('keeps a pending question after a failed mutation and displays the actual read when another outing completes it', async () => {
+  let attempts = 0;
+  const completed = {...pending, status: 'completed', resultId: 'read2', resultTitle: '不同纸张的折痕实验'};
+  const worker = vi.fn((method: string) => {
+    if (method === 'partner.outing.state') return {latest: null, reads: [], interests: [], followup: pending};
+    expect(method).toBe('partner.outing.followup.abandon');
+    if (++attempts === 1) throw new Error('暂时无法保存');
+    return {followup: completed};
+  });
+  const page = await mountPage(undefined, {outingWorker: worker});
+  await page.click('打开伙伴外出'); await page.click('放下这个念头');
+  expect(page.root.label).toContain('暂时无法保存');
+  expect(page.button('放下这个念头').disabled).toBe(false);
+  await page.click('放下这个念头');
+  expect(page.root.label).toContain('已跟进');
+  expect(page.root.label).toContain('后来读了《' + completed.resultTitle + '》');
+  expect(page.root.label).not.toContain('放下这个念头');
+});
 
 it('only reads local state when opened, saves user-selected interests, then polls one explicit outing across reopening', async () => {
   vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});

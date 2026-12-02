@@ -10,7 +10,7 @@ import { useOuting, type OutingRead } from './useOuting';
 
 const props = defineProps<{host: LimitedHost; revision: number; schedule?: OutingScheduleState}>();
 defineEmits<{schedule: [value: OutingScheduleState]}>();
-const {state, interests, latest, reads, loading, stale, locked, dirty, error, refresh, start, saveInterests} = useOuting(props.host);
+const {state, interests, latest, reads, loading, stale, locked, dirty, error, refresh, start, saveInterests, abandonFollowup} = useOuting(props.host);
 watch(() => props.revision, () => { void refresh(); });
 const presets = ['游戏', '动画', '音乐', '科技', '美食', '绘画'];
 const choices = computed(() => [...new Set([...presets, ...interests.value])]);
@@ -22,6 +22,7 @@ const copyId = ref('');
 const manualInput = ref<HTMLTextAreaElement>();
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
 const results = {running: '正在外出', completed: '本次外出已结束', skipped: '这次略过', failed: '外出失败', interrupted: '外出已中断'};
+const followupStatus = {pending: '待跟进', completed: '已跟进', abandoned: '已放下'};
 
 function toggle(term: string) {
   if (locked.value) return;
@@ -72,6 +73,16 @@ function selectUrl(event: Event) { (event.currentTarget as HTMLInputElement).sel
     <button v-if="stale" type="button" class="vp-subtle" :disabled="loading" @click="refresh">重新读取外出状态</button>
     <p v-if="!state && loading" class="vp-hint" role="status">正在读取外出记录…</p>
     <template v-if="state">
+      <section v-if="state.followup" class="vp-trip" aria-label="外出后想到的问题">
+        <div class="vp-section-top"><h3>外出后想到的问题</h3><small class="vp-hint">{{ followupStatus[state.followup.status] }}</small></div>
+        <p class="vp-pre">{{ state.followup.question }}</p>
+        <p class="vp-hint">读《{{ state.followup.sourceTitle }}》时想到</p>
+        <template v-if="state.followup.status === 'pending'">
+          <p class="vp-hint">这个问题会保存在记忆里。即使换了模型，伙伴也会在外出时留意相关视频，遇到合适的再读。</p>
+          <div class="vp-actions"><button type="button" class="vp-subtle" :disabled="locked" @click="abandonFollowup">放下这个念头</button></div>
+        </template>
+        <p v-if="state.followup.status === 'completed' && state.followup.resultTitle">后来读了《{{ state.followup.resultTitle }}》</p>
+      </section>
       <section class="vp-outing-interests" aria-label="外出兴趣">
         <h3>这次想找什么？</h3>
         <p class="vp-hint">最多选 8 项。留空时，伙伴会按自己的性格挑选，或从热门里尝鲜。</p>

@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock
 
 from apps.features.virtual_partner.backend.service import PartnerService
+from apps.features.virtual_partner.backend.store import PartnerStore
 from apps.features.virtual_partner.backend.records import StoreError
 
 
@@ -14,7 +15,7 @@ class ReplyDraftTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.model = Mock()
         self.model.draft_target.return_value = ("test", "https://local.invalid", "fake", "ref")
-        self.service = PartnerService(Path(folder.name), self.model)
+        self.service = PartnerService(PartnerStore(Path(folder.name)), self.model)
         self.addCleanup(self.service.close)
         log = self.service.store.outings
         log.begin("outing")

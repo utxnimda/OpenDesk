@@ -30,6 +30,9 @@ it('opens an old chat citation directly and distinguishes observed text, incomin
 it('pages and forgets an old read with confirmation, independently from manual memories', async () => {
   let forgotten = false;
   const worker = vi.fn((method: string, args: Record<string, unknown>) => {
+    if (method === 'partner.outing.state') return {latest: null, interests: [], reads: [],
+      followup: forgotten ? null : {sourceId: older.id, sourceTitle: older.title, question: '鹤翼怎么成形？',
+        keyword: '鹤翼', status: 'pending', resultId: null, resultTitle: null}};
     if (method === 'partner.outing.forget') {
       expect(args.id).toBe('old');
       forgotten = true;
@@ -40,6 +43,9 @@ it('pages and forgets an old read with confirmation, independently from manual m
       : {entries: [newer], nextBeforeId: forgotten ? null : 'latest'};
   });
   const page = await mountPage(undefined, {outingWorker: worker});
+  await page.click('打开伙伴外出');
+  expect(page.root.label).toContain('鹤翼怎么成形？');
+  await page.click('关闭');
   await page.click('打开记忆簿');
   await page.click('更早的外出经历');
   expect(worker).toHaveBeenLastCalledWith('partner.outing.memories', {beforeId: 'latest'});
@@ -55,4 +61,8 @@ it('pages and forgets an old read with confirmation, independently from manual m
   expect(page.root.label).toContain('还没有记下你教我的事');
   await page.click('外出经历');
   expect(page.root.label).not.toContain(older.title);
+  await page.click('关闭'); await page.click('打开伙伴外出');
+  expect(worker).toHaveBeenLastCalledWith('partner.outing.state', {});
+  expect(page.root.label).not.toContain('外出后想到的问题');
+  expect(page.root.label).not.toContain('鹤翼怎么成形？');
 });

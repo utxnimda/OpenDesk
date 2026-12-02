@@ -9,7 +9,19 @@ export interface OutingRead {
 export interface OutingRun {
   id: string; status: 'running' | 'completed' | 'skipped' | 'failed' | 'interrupted'; message: string; read: OutingRead | null;
 }
-interface OutingState { interests: string[]; latest: OutingRun | null; reads: OutingRead[] }
+export interface OutingFollowup {
+  sourceId: string; sourceTitle: string; question: string; keyword: string;
+  status: 'pending' | 'completed' | 'abandoned'; resultId: string | null; resultTitle: string | null;
+}
+interface OutingState { interests: string[]; latest: OutingRun | null; reads: OutingRead[]; followup?: OutingFollowup | null }
+
+function validFollowup(value: OutingFollowup | null | undefined) {
+  return value === null || (value && typeof value.sourceId === 'string' && typeof value.sourceTitle === 'string'
+    && typeof value.question === 'string' && typeof value.keyword === 'string'
+    && ['pending', 'completed', 'abandoned'].includes(value.status)
+    && (value.resultId === null || typeof value.resultId === 'string')
+    && (value.resultTitle === null || typeof value.resultTitle === 'string'));
+}
 
 export function useOuting(host: LimitedHost) {
   const state = shallowRef<OutingState>();
@@ -62,7 +74,8 @@ export function useOuting(host: LimitedHost) {
     try {
       const next = await host.callWorker<OutingState>('partner.outing.state', {});
       if (version !== ticket) return;
-      if (!next || !Array.isArray(next.reads) || !Array.isArray(next.interests) || next.latest === undefined) {
+      if (!next || !Array.isArray(next.reads) || !Array.isArray(next.interests) || next.latest === undefined
+          || (next.followup !== undefined && !validFollowup(next.followup))) {
         throw new Error('外出记录响应格式无效。');
       }
       if (!state.value || !dirty.value) interests.value = [...next.interests];
@@ -92,6 +105,29 @@ export function useOuting(host: LimitedHost) {
     finally { changing.value = false; }
   }
 
+  async function abandonFollowup() {
+    const current = state.value?.followup;
+    if (locked.value || current?.status !== 'pending') return;
+    changing.value = true;
+    error.value = '';
+    const version = ticket;
+    try {
+      const receipt = await host.callWorker<{followup: OutingFollowup | null}>(
+        'partner.outing.followup.abandon', {sourceId: current.sourceId});
+      if (disposed) return;
+      if (!validFollowup(receipt?.followup)) throw new Error('没有收到跟进念头的最新状态。');
+      if (version === ticket) state.value = {...state.value!, followup: receipt.followup};
+      else await refresh();
+    } catch (cause) {
+      if (disposed) return;
+      await refresh();
+      const observed = state.value?.followup;
+      if (!disposed && (stale.value || (observed?.sourceId === current.sourceId && observed.status === 'pending'))) {
+        error.value = [errorMessage(cause), stale.value ? error.value : ''].filter(Boolean).join(' ');
+      }
+    } finally { changing.value = false; }
+  }
+
   async function start() {
     if (locked.value) return;
     changing.value = true;
@@ -118,5 +154,5 @@ export function useOuting(host: LimitedHost) {
 
   onMounted(() => { void refresh(); });
   onScopeDispose(() => { disposed = true; ticket++; clearTimeout(timer); });
-  return {state, interests, latest, reads, loading, changing, stale, locked, dirty, error, refresh, start, saveInterests};
+  return {state, interests, latest, reads, loading, changing, stale, locked, dirty, error, refresh, start, saveInterests, abandonFollowup};
 }

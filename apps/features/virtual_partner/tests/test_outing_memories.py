@@ -3,8 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from apps.features.virtual_partner.backend.service import _chat_context
 from apps.features.virtual_partner.backend.store import PartnerStore, StoreError
+from apps.features.virtual_partner.backend.thinking import _chat_context
 
 
 class OutingMemoryTests(unittest.TestCase):
@@ -121,3 +121,35 @@ class OutingMemoryTests(unittest.TestCase):
         log.finish("failed", "failed", "网络异常")
         with self.assertRaisesRegex(StoreError, "找不到"):
             log.forget("failed")
+
+    def test_chat_distinguishes_a_question_from_its_reading_evidence_and_forgets_it(self):
+        log = self.store.outings
+        question = "逆光下的折痕还有别的例子吗？"
+        video = {"bvid": "BV1xx411c7mD", "title": "纸船的折痕", "description": "纸上光影", "author": "画室"}
+        log.begin("source")
+        log.record_read("source", video, "兴趣匹配")
+        log.finish("source", "completed", "已阅读", "skipped", followup={"question": question, "keyword": "折痕"})
+
+        first, context = self.prompt("你还想查什么？", "pending")
+        self.assertIn(question, _chat_context(context)[0]["text"])
+        self.assertNotIn("后来读到的条目", _chat_context(context)[0]["text"])
+        self.store.finish_turn(first, "completed", "我还在找。")
+
+        log.begin("result")
+        log.record_read("result", {**video, "bvid": "BV1ud411c7mD", "title": "折痕的第二个例子"},
+                        "读到相关资料", followup_source="source")
+        log.finish("result", "completed", "已阅读", "skipped")
+        other_topic = self.store.new_topic("换一个话题")
+        self.topic = other_topic["id"]
+        turn, context = self.prompt("那个念头后来怎样了？", "followed")
+        projection = _chat_context(context)[0]["text"]
+        self.assertIn(question, projection)
+        self.assertIn("折痕的第二个例子", projection)
+        self.assertEqual([entry["id"] for entry in context["outings"]], ["source", "result"])
+        self.store.finish_turn(turn, "completed", question)
+        self.assertEqual([entry["id"] for entry in self.store.outings.references(turn)], ["source", "result"])
+
+        log.forget("source")
+        _, context = self.prompt("现在有什么念头？", "forgotten")
+        self.assertNotIn(question, str(_chat_context(context)))
+        self.assertEqual(context["messages"], [{"role": "user", "text": "现在有什么念头？"}])

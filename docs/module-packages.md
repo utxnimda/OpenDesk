@@ -125,7 +125,7 @@ npm run build:module-fixtures
 | `build:modules` | `dist/bundled-modules/app-manifest.json` | 当前生成空随附清单 |
 | `build:module -- program-index` | `dist/modules/program-index/0.1.3/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户导入、选择并启用 |
 | `build:module -- deepseek-harness` | `dist/modules/deepseek-harness/0.5.2/` 下的包、manifest 与 SHA256SUMS | 独立分发，复用既有 Web App 契约 |
-| `build:module -- virtual-partner` | `dist/modules/virtual-partner/0.8.2/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户在功能管理中导入、选择并启用 |
+| `build:module -- virtual-partner` | `dist/modules/virtual-partner/0.9.1/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户在功能管理中导入、选择并启用 |
 | `build:module-fixtures` | `dist/module-fixtures/fixtures.json`、测试台 baseline 及四个变体 | 仅本机开发验证，不进入 App 或独立 Release |
 
 构建与便携复制检查实际目录，只允许清单中的文件，不从本机导入/已安装目录或缓存推导范围。旧目录中的额外包会被拒绝，须核对后移出或按用户明确清理范围删除，不能默默混入 App。现有版本不同摘要拒绝覆盖。常规 App 升级不卸载、覆盖或擅自切换用户此前导入的包；本次两项功能退役及数据清理是用户明确指定的一次性操作，不改变该通用契约。

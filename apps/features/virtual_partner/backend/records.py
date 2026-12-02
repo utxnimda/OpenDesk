@@ -30,9 +30,23 @@ def _key(value):
     return value
 
 
+def _fold(value):
+    return normalize("NFKC", value).casefold()
+
+
+def contains_keyword(keyword, text):
+    term = _fold(keyword)
+    if not term:
+        return False
+    pattern = re.escape(term)
+    if term.isascii():
+        pattern = r"(?<![a-z0-9])" + pattern + r"(?![a-z0-9])"
+    return re.search(pattern, _fold(text)) is not None
+
+
 def _tokens(text):
     """Retain both Chinese bigrams and distinctive single characters for short queries."""
-    text = normalize("NFKC", text).casefold()
+    text = _fold(text)
     tokens = {}
     for word in _WORDS.findall(text):
         if word.isascii():

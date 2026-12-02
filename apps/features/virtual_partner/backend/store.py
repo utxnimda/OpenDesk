@@ -9,7 +9,6 @@ from threading import RLock
 from .avatar import avatar_data_url, initialize_avatar, save_avatar
 from .notebook import Notebook, checked_examples
 from .outing_schedule import OutingSchedule
-from .reply_drafts import initialize_replies
 from .outings import OutingLog
 from .records import StoreError, _checked, _key, _now, _tokens, _uid
 
@@ -102,7 +101,6 @@ class PartnerStore:
                 raise StoreError("DATA_SCHEMA", "伙伴档案或当前话题损坏。")
             self._notebook.initialize()
             self.outings.initialize()
-            initialize_replies(self._db)
             self.outing_schedule.initialize()
             initialize_avatar(self._db)
             self._db.execute("UPDATE turns SET status='interrupted',updated_at=? WHERE status='running'", (_now(),))
@@ -110,10 +108,6 @@ class PartnerStore:
     def close(self):
         with self._lock:
             self._db.close()
-
-    def interrupt_outing(self):
-        with self._lock, self._db:
-            self.outings.interrupt()
 
     def _profile(self):
         return self._db.execute("SELECT * FROM persona WHERE singleton=1").fetchone()

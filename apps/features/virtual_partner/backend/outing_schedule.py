@@ -64,22 +64,3 @@ class OutingSchedule:
             self.db.execute("""UPDATE partner_outing_schedule SET due_at=?,day=?,attempts=?
                 WHERE singleton=1""", (now + INTERVAL_MS, day, current["attemptsToday"] + 1))
             return "auto." + _uid()
-
-
-def configure_schedule(service, params):
-    with service.lock:
-        return service.store.outing_schedule.configure(params["enabled"])
-
-
-def tick_schedule(service, _params):
-    with service.lock:
-        schedule = service.store.outing_schedule
-        result = {"schedule": schedule.view(), "startedId": None}
-        if (service.closed or service.outing is not None or
-                service.active and service.active.status in ("running", "cancelling")):
-            return result
-        request_id = schedule.reserve()
-        if request_id:
-            result["startedId"] = service.outing_start({"requestId": request_id})["id"]
-            result["schedule"] = schedule.view()
-        return result
