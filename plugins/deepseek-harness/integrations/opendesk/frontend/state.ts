@@ -139,6 +139,14 @@ export interface DshStatusDto {
   probe: ProbeDto;
   runtime: RuntimeSnapshotDto;
   mcp?: McpBridgeDto;
+  standalone?: {
+    delegated: boolean;
+    running: boolean;
+    ready: boolean;
+    pending: boolean;
+    state?: RuntimeState;
+    error?: string | null;
+  };
 }
 
 export interface LogEntryDto {

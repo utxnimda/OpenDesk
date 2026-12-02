@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import sys
 import time
 
 from deepseek_harness.config import ConfigError
@@ -43,12 +44,20 @@ def main() -> int:
     data = os.environ.get("OPENDESK_MODULE_DATA_DIR", "")
     if not data or not Path(data).is_absolute():
         raise RuntimeError("Host must provide an absolute module data directory.")
+    if sys.argv[1:] == ["--standalone"]:
+        from deepseek_harness.desktop import main as desktop_main
+        return desktop_main(Path(data), IDENTITY["version"])
+    if sys.argv[1:]:
+        raise ValueError("Unknown DeepSeek Harness entry arguments.")
     service = DshService(Path(data), version=IDENTITY["version"])
 
     def configure_registry(registry):
         registry.register("module.identity", _no_args(lambda: IDENTITY))
         registry.register("module.webapp", _no_args(lambda: {"url": service.start_webapp()}))
         registry.register("module.prepareShutdown", _no_args(service.prepare_shutdown))
+        registry.register("module.prepareStandalone", _no_args(service.prepare_standalone))
+        registry.register("module.cancelStandalone", _no_args(service.cancel_standalone))
+        registry.register("module.standaloneStatus", _no_args(service.standalone_status))
 
         registry.register("dsh.status", _no_args(service.status))
         registry.register("dsh.probe", _no_args(lambda: {"probe": service.refresh_probe(), "status": service.status()}))

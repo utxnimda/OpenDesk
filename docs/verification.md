@@ -2,6 +2,19 @@
 
 # 验证记录
 
+## 2026-12-01 本地开发 · OpenDesk 0.23.0 与 DSH 独立应用 0.5.1
+
+实现包内声明式独立应用入口。DSH 独立窗口复用原数据目录，通过单实例锁交接，退出宿主后继续运行，关闭独立窗口时停止自己拥有的后台。宿主从按摘要核验的本机代码缓存启动应用，不改变系统信任策略。源码与构建均为本地未提交状态，未创建标签、推送或发布 Release。
+
+- **源码与自动化**：宿主与 DSH Vue 类型检查、版本检查、架构边界检查通过；版本/分发 59 项、宿主前端 294 项、DSH 前端 4 项、DSH Python 31 项、Rust 常规 79 项通过。两个默认忽略项分别是子进程 fixture 和需人工观察的原生测试，后者已单独执行通过。
+- **真实进程与原生窗口**：对最终 `0.5.1` 冻结包，在隔离测试根导入、校验身份并调用真实 `ModuleManager` 独立交接操作；宿主执行 `shutdown()` 后窗口进程仍存活。原生 WebView2 实际显示 DSH 主界面，无需手填启动 token；关闭测试窗口后进程正常退出，原生测试通过。另覆盖托管 Job 回收后独立进程存活、重复唤起、安装/源码任务忙时拒绝交接、启动失败恢复、独立实例存活时拒绝并发写入，以及代码缓存被篡改时拒绝复用。
+- **本地构建与包审计**：生成宿主 NSIS 安装器及便携目录、DSH `0.5.1` `.ndpkg`。App 随附包复用已核对的塔防 `0.10.3` 原字节，未重建或替换该正式模块。DSH 包共 284 条目，CRC、内部/外部 manifest、SHA-256 均一致，路径审计未发现用户配置、会话、凭据或运行数据。原 `0.4.3` 和 `0.5.0` 本地候选产物保留。
+- **安装与本机状态**：当前用户安装器两次自动启动均返回 Windows“操作已被用户取消”，未执行安装。用户随后明确选择保留产物、稍后手动更新；本机安装版本保持 `0.22.0`，未导入或切换本机使用的 DSH `0.4.3`。此前退出旧宿主由用户完成。
+- **最终产物 SHA-256**：安装器 `OpenDesk_0.23.0_x64-setup.exe` 为 `3f3abc9b2f0060e256cb7a26e9b2d1313a9fd1ef4f25803c0b52f16841257150`；`deepseek-harness-0.5.1.ndpkg` 为 `3393a503498569e85ec11335f8d400574e864170173f3358078e32738bf4fbe8`。
+- **未验证**：当前用户已有配置下，从正式宿主页签按钮完成交接的交互流程；全新机器安装/卸载；所有第三方插件的完整业务链路。隔离原生测试、冻结包测试和构建不能代替这些验证。
+
+本机证据：`.local/dsh-standalone-rust.log`、`dsh-standalone-native-final.log`、`dsh-standalone-tests.log`、`dsh-standalone-frontend.log`、`dsh-standalone-versioning.log`、`dsh-standalone-package.log`、`dsh-standalone-host-build.log`。
+
 ## 2026-11-25 发布结果 · OpenDesk 0.22.0、DeepSeek Harness 0.4.1、塔防 0.10.3
 
 已从干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb` 构建并公开发布 [App 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0)（标为最新，仅随附塔防 0.10.3），并公开发布源自干净提交 `d57e300f580329113fcae9e9c8388cc3b07e6502` 的独立页签 [DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 与 [塔防 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)（沿用各自原干净构建身份，不伪造新提交来源）。

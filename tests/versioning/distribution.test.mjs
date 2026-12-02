@@ -196,6 +196,21 @@ test('package manifest accepts HTTP apps only with their worker and host API 2 c
   assert.doesNotThrow(() => validateManifest({ ...staticManifest, hostApi: 99 }), 'incompatible fixture manifests remain buildable');
 });
 
+test('independent desktop entries must be bounded literal commands inside a web-app package', () => {
+  const manifest = { schemaVersion: 1, id: 'web-example', label: 'Example', version: '1.0.0', hostApi: 2, webApp: true,
+    target: 'windows-x64', frontend: 'frontend/index.html', worker: 'worker/module-worker.exe', methods: [],
+    dataSchema: 1, source: { commit: null, dirty: true }, standalone: { entry: 'worker/module-worker.exe', args: ['--standalone'] } };
+  assert.doesNotThrow(() => validateManifest(manifest));
+  for (const entry of ['../outside.exe', 'worker/../outside.exe', 'C:/outside.exe', 'worker/start.cmd', 'worker/start.exe:stream']) {
+    assert.throws(() => validateManifest({ ...manifest, standalone: { entry, args: [] } }), /standalone/);
+  }
+  for (const args of [['bad\0argument'], ['bad\nargument'], Array(17).fill('x'), ['x'.repeat(2049)], 'command']) {
+    assert.throws(() => validateManifest({ ...manifest, standalone: { entry: 'worker/module-worker.exe', args } }), /standalone/);
+  }
+  assert.throws(() => validateManifest({ ...manifest, hostApi: 1, webApp: false }), /standalone/);
+  assert.throws(() => validateManifest({ ...manifest, standalone: { ...manifest.standalone, shell: true } }), /standalone/);
+});
+
 test('bundled directory matches the exact allowlist and verifies archive bytes', (t) => {
   const built = bundle(t);
   assert.deepEqual(assertBundleDirectory(built.root, built.directory, '0.12.0'), built.catalog);

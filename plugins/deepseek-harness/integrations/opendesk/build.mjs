@@ -79,6 +79,7 @@ await build({
 });
 
 const pythonSource = join(work, 'python');
+run(options['--python'], ['-c', "import importlib.metadata as m; assert m.version('pywebview') == '6.1', 'Install plugins/deepseek-harness/packaging/requirements-desktop.txt before building'"]);
 mkdirSync(pythonSource, { recursive: true });
 copyFileSync(join(integration, 'worker_entry.py'), join(pythonSource, 'worker_entry.py'));
 writeFileSync(
@@ -97,6 +98,9 @@ run(
     '--specpath', work,
     '--paths', join(project, 'backend'),
     '--paths', join(host, 'apps/framework/worker'),
+    '--collect-all', 'webview', '--collect-all', 'pythonnet', '--collect-all', 'clr_loader',
+    '--exclude-module', 'cefpython3', '--exclude-module', 'PyQt5', '--exclude-module', 'PyQt6',
+    '--exclude-module', 'PySide2', '--exclude-module', 'PySide6', '--exclude-module', 'gi',
     join(pythonSource, 'worker_entry.py'),
   ],
   { PYINSTALLER_CONFIG_DIR: join(work, 'cache'), SOURCE_DATE_EPOCH: '1577836800', PYTHONHASHSEED: '0' },

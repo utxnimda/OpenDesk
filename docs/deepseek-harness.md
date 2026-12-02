@@ -1,6 +1,6 @@
 # DeepSeek Harness 独立页签
 
-`deepseek-harness` 是 OpenDesk 的独立 `hostApi: 2`（`webApp: true`）页签包（当前本地源码版本 `0.4.2`），用于完整承载 [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) 的原生 Web 应用及全部 Cordis 插件逻辑。
+`deepseek-harness` 是 OpenDesk 的独立 `hostApi: 2`（`webApp: true`）页签包（当前本地源码版本 `0.5.2`），用于完整承载 [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) 的原生 Web 应用及全部 Cordis 插件逻辑。独立应用入口需要本地宿主 `0.23.0` 或更新版本；当前公开下载仍为 `0.4.1`。
 
 关于未来通过 DSH 自然语言操作 OpenDesk 其他页签的端到端架构规划，见 [DSH × OpenDesk 页签操控链路统一规划](dsh-opendesk-automation-plan.md)。
 
@@ -12,6 +12,7 @@ App 默认随附清单仍只有 `tower-assistant`；`deepseek-harness` 属于按
 2. **本地 HTTP / WebSocket 反向代理**：
    - 仅绑定 `127.0.0.1:<随机端口>`，严格校验请求 `Host`；
    - 服务端捕获 `dsh web` 启动输出的 `?token=...` 并在进程内存中完成会话 Cookie 换票，启动令牌不进入浏览器地址栏，避免 WebView2 嵌套 iframe 的 `SameSite=Strict` 鉴权拦截；
+   - `0.4.3` 区分端口监听与登录就绪：需要鉴权的实例在换票成功前保持启动中，同次启动晚到的令牌仍会处理；无令牌的自定义实例必须实际返回可访问首页后才能通过兜底就绪检查。旧进程、停止中实例及其他端口的通知不能替换当前会话；
    - 转发请求时重写 `Host` / `Origin` / `Referer` 为上游回环地址并注入受管会话 Cookie；
    - 剥离上游阻断 iframe 的 `X-Frame-Options`、`Content-Security-Policy`、`COOP` / `COEP` 响应头，保持 HTTP 流式（SSE、chunked、文件上传下载）与 WebSocket（`/api/remote.mux` 及插件 WS）全双工透传。
 3. **包装页与控制面板**：
@@ -31,6 +32,9 @@ App 默认随附清单仍只有 `tower-assistant`；`deepseek-harness` 属于按
 
 ## 运行模式与数据隔离
 
+- **独立应用（`0.5.0` 新增）**：顶栏「独立运行」先停止当前托管实例并交出数据锁，再由宿主按已验证包的 `standalone` 声明启动 `module-worker.exe --standalone`。独立进程使用自己的顶层 WebView2 窗口和 HTTP/WebSocket 代理，没有 OpenDesk iframe/SDK 桥接；会话、插件、模型配置、工作区和显式选择的 `DSH_HOME` 保持原路径。退出 OpenDesk、停用页签及切换包不会关闭独立应用；关闭独立窗口时由它停止自己拥有的 DSH 进程树。外部模式仍只断开外部实例，不结束用户进程。
+- **单实例与返回**：嵌入和独立入口共用同一数据锁。重复打开经随机令牌认证的本机私有控制端点唤起已有窗口；控制端点只提供状态和唤起，不提供执行、配置或停止功能。OpenDesk 在独立应用运行期间只显示状态；关闭独立窗口后，点击「返回 OpenDesk」重新取得数据锁并启动嵌入实例。安装/源码任务进行中拒绝交接，启动失败可恢复原托管实例，未确认的独立启动不会被误报为成功。
+- **权限与跨页签工具**：独立窗口不继承 OpenDesk iframe 的 sandbox/Permissions Policy，仍遵守 Windows 当前用户权限、WebView2 的浏览器规则及 DSH 自身的授权设置。独立运行不注入依赖 OpenDesk 存活的 MCP 跨页签桥接，DSH 自身安装的插件和 MCP 配置继续由原 profile 管理。独立窗口的浏览器缓存位于模块数据目录的 `desktop-webview`，与嵌入视图的临时界面状态分别管理。
 - **托管模式（`managed`，默认）**：
   - 由插件拉起并管理 `dsh --profile <profile> --host 127.0.0.1 --port <空闲端口> --no-open`，并通过 Windows Job Object 绑定进程树所有权；
   - `DSH_HOME` 默认隔离到 `OPENDESK_MODULE_DATA_DIR/dsh-home`（`DSH_AGENTS_HOME` 到 `dsh-agents`），不静默读写本机 `~/.dsh`；用户可在设置中显式切换为复用本机 `~/.dsh` 或自定义绝对目录；
@@ -51,7 +55,12 @@ App 默认随附清单仍只有 `tower-assistant`；`deepseek-harness` 属于按
 
 ```powershell
 npm run test:dsh
+python -m pip install --no-build-isolation -r plugins/deepseek-harness/packaging/requirements-desktop.txt
 npm run build:module -- deepseek-harness
 ```
 
 构建产物位于 `dist/modules/deepseek-harness/<版本>/`（当前正式版 [0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1)，SHA-256 `6500ff1096cdf01fdd8206abb68b39dff87d2ec1775797e1ee14d5780b2cbfad`）。已完成本地源码实现、自动化测试、真实 `@deepseek-ai/dsh` 与本地源码构建产物联调（含零配置 MCP 自动连接）、冻结 `.ndpkg` 验收与独立 Release 发布；导入不自动修改任何用户的既有页签选择。
+
+2026-12-01 本地 `0.4.3` 修复托管自动登录：通过 Vue 类型检查、4 项前端测试和 25 项 Python 测试，覆盖真实子进程先监听、后输出令牌的顺序，以及旧进程通知、换票失败、鉴权超时和已有会话保护。冻结包身份、代理、参数校验及关闭排空检查通过。已在本机 OpenDesk 导入并选择 `0.4.3`，确认新 Worker 启动；无需手填 token 的代理请求返回 HTTP 200，未登录的直连请求仍返回 401，并在浏览器实际看到 DSH 主界面。该包仅本地更新，未创建 Release 或上传附件。
+
+2026-12-01 本地 `0.5.1` 与宿主 `0.23.0` 的类型、自动化、冻结包及隔离原生窗口验证通过；最终包原生窗口在宿主关闭后仍显示 DSH，关闭窗口后进程退出。用户选择保留安装器和模块包、稍后手动更新，本机仍保留已安装宿主 `0.22.0` 与 DSH `0.4.3`，没有将源码版本冒充本机已激活版本。详细证据、摘要与未验证范围见 [验证记录](verification.md)。

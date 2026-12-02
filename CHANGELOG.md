@@ -2,6 +2,12 @@
 
 <!-- Generated from config/version.json by scripts/version.mjs. Do not edit directly. -->
 
+## 0.23.0 — 2026-12-01
+
+支持由已验证页签包启动独立桌面应用，DSH 独立窗口在退出 OpenDesk 后继续运行。
+
+- **页签包与版本管理 0.11.0**（调整，`core.module-packages`）：增加声明式包内独立应用入口和数据所有权交接协议；宿主核验当前包和固定参数后启动独立进程，不纳入模块 worker 的退出回收；DSH 0.5.0 提供独立 WebView2 窗口、重复唤起和单实例数据保护。
+
 ## 0.22.0 — 2026-11-25
 
 新增跨页签协同唤醒与分级审批协议（moduleToolsV2），开放独立 DeepSeek Harness 页签并随附塔防山贼助手 0.10.3。

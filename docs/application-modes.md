@@ -16,7 +16,7 @@
 
 宿主通过 [PackageFrame](../apps/framework/frontend/src/components/PackageFrame.vue) 加载 iframe 并确认包身份。[作品管理器包装页](../plugins/media-manager/integrations/opendesk/frontend/main.ts)切换时保留嵌入文档；[原生窗口适配](../plugins/media-manager/integrations/opendesk/nimda_opendesk/native.py)切换窗口显示和隐藏；[worker 入口](../plugins/media-manager/integrations/opendesk/nimda_opendesk/worker.py)让两个视图共用一套应用后台。弹出窗口仍属于当前模块会话，不是可以脱离宿主生命周期的独立 EXE。
 
-[包运行器](../apps/framework/desktop/src-tauri/src/module_packages/runtime.rs)只启动 manifest 指定的包内 worker，并要求 stdio 协议、能力集合及编译身份匹配。当前没有通用的本地 EXE 登记、启动和状态管理器，也没有把任意 EXE 界面嵌入页签的功能。独立程序的具体入口见[桌面启动实现](../plugins/media-manager/apps/framework/backend/work_catalog_yaml/desktop.py)与[构建脚本](../plugins/media-manager/scripts/build-desktop.ps1)。
+[包运行器](../apps/framework/desktop/src-tauri/src/module_packages/runtime.rs)启动 manifest 指定的包内 worker，并要求 stdio 协议、能力集合及编译身份匹配。宿主 `0.23.0` 另支持已验证 Web App 包声明的 `standalone` 入口：先通过 worker 协议交出数据所有权，再从桌面宿主启动独立进程。DSH `0.5.0` 首先使用此能力，提供退出 OpenDesk 后继续运行的顶层窗口；独立进程自行管理数据锁和后台，重复打开唤起已有窗口。此能力不登记或执行任意本机 EXE，也不把外部 EXE 界面嵌入页签。作品管理器既有独立入口见[桌面启动实现](../plugins/media-manager/apps/framework/backend/work_catalog_yaml/desktop.py)与[构建脚本](../plugins/media-manager/scripts/build-desktop.ps1)。
 
 ## 选择与维护成本
 
@@ -41,7 +41,7 @@
 
 1. 保留 API 1 和 API 2 包契约，按功能选择接入方式，不重写已有业务 UI。界面应区分“嵌入页签”“弹出窗口”“独立启动”，避免用“独立运行”同时表示进程隔离和独立应用。
 2. 继续让业务实现只有一份；构建、宿主适配和独立启动入口分别验证。资料、连接设置、浏览器缓存与可分发程序分开，构建输出不携带本机工作区。
-3. 当出现具体的外部 EXE 管理需求时，再增加“本地应用入口”能力。首版可记录可执行路径、参数数组与工作目录，通过受限的命名操作启动；执行边界重新校验，不向前端提供通用 shell。此项尚未实现。
+3. 已实现的包内独立入口使用 manifest 中的固定相对 EXE 与字面量参数，工作目录由宿主提供的模块数据目录决定，通过受限的命名操作启动。任意外部 EXE 的登记和管理仍未实现，不向前端提供通用 shell。
 4. 新增独立应用入口时明确进程所有权、重复启动和退出策略。宿主退出不能默认终止外部应用，也不能按进程名清理；需要继续运行的独立程序不能复用现有模块 worker 的自动回收语义。状态查询、唤起现有实例等能力按实际协议逐项增加，不假定任意 EXE 都能提供。
 
 ## 作品管理器命名与兼容

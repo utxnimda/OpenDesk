@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import deque
 import ctypes
 from ctypes import wintypes
+from http.client import HTTPConnection, HTTPException
 import os
 from pathlib import Path
 import re
@@ -60,6 +61,19 @@ def extract_dsh_url_and_token(line: str) -> tuple[int, str] | None:
     if token_match:
         token = token_match.group(2)
     return (port, token)
+
+
+def _http_ready_without_token(port: int, timeout: float = 1.0) -> bool:
+    """Only an anonymous successful index can bypass launch-token discovery."""
+    connection = HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        connection.request("GET", "/", headers={"Connection": "close"})
+        response = connection.getresponse()
+        return response.status == 200
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
 
 
 def _pick_free_loopback_port() -> int:
@@ -375,7 +389,8 @@ class DshSupervisor:
             "whenToUse: Use whenever the user asks to inspect, open, or perform an action with another OpenDesk tab or plugin (for example Tower Assistant, Media Manager, or any installed OpenDesk module).\n"
             "---\n\n"
             "# OpenDesk Workbench Tab Routing Protocol\n\n"
-            "You are running inside OpenDesk with an auto-connected local MCP server named `opendesk`.\n"
+            "In OpenDesk tab mode, the local MCP server named `opendesk` supplies cross-tab tools.\n"
+            "In independent DSH mode this bridge is unavailable; only use it when the corresponding MCP tools are actually present.\n"
             "Follow this strict, safe decision sequence whenever the user asks to use an OpenDesk tab/feature:\n\n"
             "1. **Discover tabs**: Call `mcp__opendesk__opendesk_list_modules` first to see which modules are installed, enabled, already open, and support tools.\n"
             "2. **Wake unopened tabs on demand**: If the target tab is installed and enabled but `opened: false`, briefly inform the user and call `mcp__opendesk__opendesk_open_module` with `{ \"moduleId\": \"<id>\", \"focus\": false }` (or `focus: true` if the user explicitly wants to view it). The OpenDesk host will ask the user for native confirmation and return newly discovered tools once ready.\n"
@@ -591,7 +606,11 @@ class DshSupervisor:
 
     def _on_upstream_announced(self, generation: int, port: int, launch_token: str) -> None:
         with self._lock:
-            if generation != self._run_generation or self._state != "starting":
+            if generation != self._run_generation or self._state not in ("starting", "running"):
+                return
+            if self._upstream_port != port:
+                return
+            if self._state == "running" and (not launch_token or self.proxy.current_cookies()):
                 return
         # Exchange launch token outside lock so status queries never block.
         cookies: dict[str, str] = {}
@@ -603,8 +622,18 @@ class DshSupervisor:
                         break
                 except Exception:
                     time.sleep(0.3)
+        elif not _http_ready_without_token(port):
+            return
         with self._lock:
-            if generation != self._run_generation or self._state != "starting":
+            if generation != self._run_generation or self._state not in ("starting", "running"):
+                return
+            if self._upstream_port != port:
+                return
+            if launch_token and not cookies:
+                self._error = "未能换取 DeepSeek Harness 登录会话，请重启 DSH 后查看启动日志。"
+                self.append_log("system", self._error)
+                return
+            if not launch_token and self._state == "running":
                 return
             self._upstream_port = port
             self.proxy.set_upstream(port, launch_token=launch_token, cookies=cookies)
@@ -624,6 +653,7 @@ class DshSupervisor:
     ) -> None:
         deadline = time.monotonic() + startup_timeout
         fallback_ready_after = time.monotonic() + (8.0 if startup_timeout > 90.0 else 4.0)
+        waiting_for_token_logged = False
         while True:
             rc = proc.poll()
             if rc is not None:
@@ -647,25 +677,31 @@ class DshSupervisor:
                 still_starting = generation == self._run_generation and self._state == "starting"
             if still_starting:
                 now = time.monotonic()
-                # Fallback readiness probe if a custom dsh build doesn't emit a URL line.
+                # Token-protected Hosts must stay starting until the announced token is exchanged.
+                # A custom build without token auth can still become ready without a URL line.
                 if now >= fallback_ready_after and _tcp_port_open(expected_port, timeout=0.2):
-                    # Give stdout reader a brief window to deliver the tokenized URL first.
-                    time.sleep(0.5)
+                    anonymous_ready = _http_ready_without_token(expected_port)
                     with self._lock:
                         if generation == self._run_generation and self._state == "starting":
-                            self._upstream_port = expected_port
-                            self.proxy.set_upstream(expected_port, launch_token="", cookies={})
-                            self._state = "running"
-                            self._error = None
-                            self.append_log("system", f"检测到 127.0.0.1:{expected_port} 已监听，代理已连接。")
-                elif now >= deadline:
-                    secs = int(startup_timeout)
-                    self.append_log("system", f"等待 DeepSeek Harness 启动超时（{secs} 秒），正在回收进程。")
-                    self.stop(wait=False)
+                            if anonymous_ready:
+                                self._upstream_port = expected_port
+                                self.proxy.set_upstream(expected_port, launch_token="", cookies={})
+                                self._state = "running"
+                                self._error = None
+                                self.append_log("system", f"DeepSeek Harness 无令牌页面已就绪（port={expected_port}），代理已连接。")
+                            elif not waiting_for_token_logged:
+                                waiting_for_token_logged = True
+                                message = f"检测到 127.0.0.1:{expected_port} 已监听，正在等待登录令牌及会话鉴权。"
+                                self.proxy.set_status_message(message)
+                                self.append_log("system", message)
+                if now >= deadline:
                     with self._lock:
-                        if generation == self._run_generation:
+                        if generation == self._run_generation and self._state == "starting":
+                            secs = int(startup_timeout)
+                            self.append_log("system", f"等待 DeepSeek Harness 启动或会话鉴权超时（{secs} 秒），正在回收进程。")
+                            self.stop(wait=False)
                             self._state = "error"
-                            self._error = f"DeepSeek Harness 启动超过 {secs} 秒未就绪，请检查日志或配置。"
+                            self._error = f"DeepSeek Harness 启动或会话鉴权超过 {secs} 秒未就绪，请检查日志或配置。"
                     return
             time.sleep(0.25)
 

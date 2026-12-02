@@ -262,6 +262,7 @@ async function handleCopyMcpSnippet() {
 }
 
 const runtimeState = computed(() => status.value?.runtime.state ?? 'idle');
+const standalone = computed(() => status.value?.standalone);
 const installState = computed(() => status.value?.runtime.install.state ?? 'idle');
 const sourceTaskState = computed(() => status.value?.runtime.sourceTask?.state ?? 'idle');
 const sourceTaskKind = computed(() => status.value?.runtime.sourceTask?.kind ?? '');
@@ -270,7 +271,7 @@ const safeProxyUrl = computed(() =>
   validateLoopbackProxyUrl(status.value?.runtime.proxyUrl ?? '', window.location.origin),
 );
 const canShowIframe = computed(
-  () => runtimeState.value === 'running' && Boolean(safeProxyUrl.value) && !showConsole.value,
+  () => !standalone.value?.delegated && runtimeState.value === 'running' && Boolean(safeProxyUrl.value) && !showConsole.value,
 );
 
 function syncDraftFromStatus(data: DshStatusDto) {
@@ -446,12 +447,36 @@ function reloadIframe() {
   iframeKey.value += 1;
 }
 
+async function handleOpenStandalone() {
+  if (dirtyConfig.value && !standalone.value?.delegated) {
+    await handleSaveConfig();
+    if (bannerError.value) return;
+  }
+  busy.value = true;
+  bannerError.value = '';
+  bannerNotice.value = '';
+  try {
+    const result = await props.bridge.host.callWorker<{ opened: boolean }>('module.standalone.open', {});
+    if (!result.opened) throw new Error('独立窗口尚未确认打开，请检查运行状态。');
+    stopMcpPoller();
+    mcpState.value = null;
+    showConsole.value = false;
+    await refreshStatus(false);
+    bannerNotice.value = '独立窗口已打开。退出 OpenDesk 后仍会继续运行；关闭独立窗口后可返回页签。';
+  } catch (error) {
+    bannerError.value = errorMessage(error);
+    showConsole.value = true;
+  } finally {
+    busy.value = false;
+  }
+}
+
 onMounted(async () => {
   await props.bridge.ready;
   hostToolsSupported.value = Boolean(props.bridge.host.tools);
   hostToolsV2Supported.value = Boolean(props.bridge.host.tools?.listModules && props.bridge.host.tools?.openModule);
   await refreshStatus(true);
-  if (hostToolsSupported.value) {
+  if (hostToolsSupported.value && !standalone.value?.delegated) {
     if (hostToolsV2Supported.value) {
       try {
         const synced = await props.bridge.host.callWorker<McpBridgeDto>('dsh.mcp.sync', {
@@ -469,6 +494,7 @@ onMounted(async () => {
     void refreshHostTools();
   }
   pollTimer = setInterval(() => {
+    if (busy.value) return;
     const st = status.value?.runtime.state;
     const inst = status.value?.runtime.install.state;
     const srcTask = status.value?.runtime.sourceTask?.state;
@@ -494,7 +520,7 @@ onUnmounted(() => {
         <span class="dsh-title">DeepSeek Harness</span>
         <span class="dsh-badge" :class="`is-${runtimeState}`">
           <span class="dsh-dot"></span>
-          {{ stateLabel(runtimeState) }}
+          {{ standalone?.running ? '独立运行' : standalone?.pending ? '独立启动中' : stateLabel(runtimeState) }}
         </span>
         <span v-if="status?.runtime.mode === 'external'" class="dsh-badge">外部实例</span>
         <span v-else-if="status?.runtime.launchKind === 'source-dev'" class="dsh-badge is-starting">源码热开发</span>
@@ -509,7 +535,15 @@ onUnmounted(() => {
 
       <div class="dsh-toolbar-right">
         <button
-          v-if="sourceRepo?.isRepo && status?.runtime.launchKind !== 'source-dev' && sourceTaskState !== 'running'"
+          class="dsh-btn dsh-btn-compact dsh-btn-primary"
+          :disabled="busy || installState === 'running' || sourceTaskState === 'running' || standalone?.pending"
+          title="打开独立应用窗口，退出 OpenDesk 后继续运行"
+          @click="handleOpenStandalone"
+        >
+          {{ standalone?.running ? '打开独立窗口' : '独立运行' }}
+        </button>
+        <button
+          v-if="!standalone?.delegated && sourceRepo?.isRepo && status?.runtime.launchKind !== 'source-dev' && sourceTaskState !== 'running'"
           class="dsh-btn dsh-btn-compact"
           :disabled="busy || !sourceRepo.depsInstalled || !status?.probe.pnpm?.available"
           title="执行 pnpm run build:artifacts 并在构建成功后自动重启"
@@ -550,7 +584,7 @@ onUnmounted(() => {
           {{ status?.runtime.mode === 'external' ? '断开' : '停止' }}
         </button>
         <button
-          v-else
+          v-else-if="!standalone?.delegated"
           class="dsh-btn dsh-btn-compact dsh-btn-primary"
           :disabled="busy"
           @click="handleStart"
@@ -594,6 +628,21 @@ onUnmounted(() => {
         allow="clipboard-write"
         referrerpolicy="no-referrer"
       ></iframe>
+
+      <div v-else-if="standalone?.delegated" class="dsh-panel-scroll">
+        <div class="dsh-panel-inner">
+          <div v-if="bannerError" class="dsh-alert" role="alert">{{ bannerError }}</div>
+          <div v-if="bannerNotice" class="dsh-alert dsh-alert-info" role="status">{{ bannerNotice }}</div>
+          <section class="dsh-card">
+            <h2>{{ standalone.running ? 'DSH 正在独立运行' : standalone.pending ? '正在打开独立窗口…' : '独立窗口已关闭' }}</h2>
+            <p>独立窗口使用现有会话、插件和模型配置。退出 OpenDesk 后继续运行，关闭独立窗口时停止其 DSH 后台。</p>
+            <p>关闭独立窗口后，点击「返回 OpenDesk」即可恢复页签运行。</p>
+            <div v-if="standalone.error" class="dsh-alert" role="alert">{{ standalone.error }}</div>
+            <button v-if="standalone.running" class="dsh-btn dsh-btn-primary" :disabled="busy" @click="handleOpenStandalone">打开独立窗口</button>
+            <button v-else-if="!standalone.pending" class="dsh-btn dsh-btn-primary" :disabled="busy" @click="handleStart">返回 OpenDesk</button>
+          </section>
+        </div>
+      </div>
 
       <div v-else class="dsh-panel-scroll">
         <div class="dsh-panel-inner">

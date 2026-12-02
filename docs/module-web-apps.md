@@ -12,6 +12,20 @@ OpenDesk 0.16.0 开发版提供可选的本地 Web 应用接入契约。适合�
 
 模块自己的控制方法可以切换嵌入视图与原生独立窗口。同一 worker 可以保留两个视图并复用一个服务和数据目录；宿主不接管业务 DOM，也不假设不同 WebView 的内存、草稿或 localStorage 自动相同。应明确记录哪些偏好同步，哪些输入只在各自视图保留。
 
+## 可选独立应用交接（宿主 0.23.0 起）
+
+Web App 包可增加 `standalone: {"entry":"worker/module-worker.exe","args":["--standalone"]}`。入口必须是已验证包内 `worker/` 下的 EXE；参数是清单中的有界字面量数组，前端不能指定路径、参数、环境或 shell。构建器和实际执行边界均校验声明，启动前重新核对当前包的完整文件摘要。
+
+已完成身份握手的主页面通过 `bridge.host.callWorker('module.standalone.open', {})` 请求宿主管理操作。它不列入业务 `methods`，也不转发为普通 worker 业务方法。声明此能力的 worker 必须额外提供 `module.prepareStandalone`、`module.standaloneStatus` 和 `module.cancelStandalone`：
+
+- `prepareStandalone({})` 停止自己拥有的后台、排除正在进行的写入并释放业务数据锁，返回 `{ready:true, existing:false}`；已有独立实例时负责安全唤起，返回 `{ready:true, existing:true}`。
+- `standaloneStatus({})` 从独立实例协议核对真实窗口就绪状态并返回 `{ready:boolean}`；文件或 PID 单独存在不能作为成功证据。
+- `cancelStandalone({})` 在启动失败且独立应用尚未取得数据所有权时恢复托管状态；已被独立应用接管则拒绝回收数据。
+
+宿主先按完整包摘要把已核验程序文件复制到 `%LOCALAPPDATA%/net.nimda.opendesk/standalone/<包摘要>`，复用前仍核对精确文件清单和全部摘要；缓存与安装目录分开，不复制运行数据或修改 Windows 信任策略。代码缓存解决部分本机/映射工作区路径被 .NET 识别为网络来源，以及深层包路径的兼容问题。重定向、缺失或被篡改的缓存拒绝执行，不覆盖原件；不同摘要并存。
+
+桌面宿主从代码缓存直接创建独立进程，使用空标准流，不加入模块 worker 的回收 Job；数据目录仍是原有模块数据目录，正常退出只清理托管 worker。独立应用自行拥有窗口、数据锁及后台退出策略。宿主等待窗口就绪后才报告打开成功；启动结果未知时保留独立进程并报错，不自动强杀。声明并不授予管理员权限或改变其他页签权限。旧版宿主不识别该可选 manifest 字段，须先升级宿主再导入此类包。
+
 ## 关闭契约
 
 hostApi 2 worker 必须在 `runtime.hello.capabilities` 中声明 `module.prepareShutdown`；webApp 还需声明 `module.webapp`。这些是宿主管理方法，不列入 manifest 的业务 methods，也不能由业务页面绕过宿主调用。

@@ -22,7 +22,7 @@ function underRoot(...parts) {
 }
 
 export function validateManifest(manifest) {
-  const keys = ['schemaVersion', 'id', 'label', 'version', 'hostApi', 'target', 'frontend', 'worker', 'methods', 'dataSchema', 'source', ...(Object.hasOwn(manifest ?? {}, 'webApp') ? ['webApp'] : [])].sort();
+  const keys = ['schemaVersion', 'id', 'label', 'version', 'hostApi', 'target', 'frontend', 'worker', 'methods', 'dataSchema', 'source', ...(Object.hasOwn(manifest ?? {}, 'webApp') ? ['webApp'] : []), ...(Object.hasOwn(manifest ?? {}, 'standalone') ? ['standalone'] : [])].sort();
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).sort().join('|') !== keys.join('|')) throw new Error('Unexpected module manifest fields.');
   if (manifest.schemaVersion !== 1 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(manifest.id) || typeof manifest.label !== 'string' || !manifest.label.trim() || manifest.label.length > 100) throw new Error('Invalid module identity.');
   if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(manifest.version)) throw new Error('Module version must be a three-part semantic version.');
@@ -30,6 +30,16 @@ export function validateManifest(manifest) {
   if ((Object.hasOwn(manifest, 'webApp') && typeof manifest.webApp !== 'boolean') || (manifest.webApp === true && (manifest.hostApi !== 2 || manifest.worker === null)) || (manifest.hostApi === 2 && manifest.webApp !== true)) throw new Error('Web applications require hostApi 2, webApp true and a worker.');
   if (!Number.isSafeInteger(manifest.dataSchema) || manifest.dataSchema < 1 || !Array.isArray(manifest.methods) || new Set(manifest.methods).size !== manifest.methods.length || manifest.methods.some((method) => typeof method !== 'string' || !/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+$/.test(method) || /^(runtime|module)\./.test(method))) throw new Error('Invalid data schema or business methods.');
   if (manifest.worker === null && manifest.methods.length) throw new Error('Frontend-only packages cannot declare worker methods.');
+  if (Object.hasOwn(manifest, 'standalone')) {
+    const entry = manifest.standalone;
+    if (manifest.webApp !== true || !entry || typeof entry !== 'object' || Array.isArray(entry)
+      || Object.keys(entry).sort().join('|') !== 'args|entry'
+      || typeof entry.entry !== 'string' || !/^worker\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.exe$/.test(entry.entry)
+      || entry.entry.length > 240 || !Array.isArray(entry.args) || entry.args.length > 16
+      || entry.args.some(arg => typeof arg !== 'string' || arg.length > 2048 || /[\u0000-\u001f]/.test(arg))) {
+      throw new Error('Invalid package standalone entry.');
+    }
+  }
   const source = manifest.source;
   if (!source || !['commit|dirty', 'commit|dirty|repository'].includes(Object.keys(source).sort().join('|')) || (source.commit !== null && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(source.commit)) || typeof source.dirty !== 'boolean') throw new Error('Invalid source provenance.');
   if (source.repository != null && (typeof source.repository !== 'string' || sanitizeRepository(source.repository) !== source.repository)) throw new Error('Repository URL must be a sanitized HTTPS URL.');

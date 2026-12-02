@@ -175,6 +175,12 @@ impl Session {
         Ok(())
     }
     pub async fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        if method == "module.standalone.open" {
+            if params.as_object().is_none_or(|params| !params.is_empty()) {
+                return Err("INVALID_PARAMS: standalone open accepts no arguments".into());
+            }
+            return self.open_standalone().await;
+        }
         if !self
             .installed
             .manifest
@@ -205,6 +211,50 @@ impl Session {
                 }
                 Err(error.message)
             }
+        }
+    }
+
+    async fn open_standalone(&mut self) -> Result<Value, String> {
+        let entry = self.installed.manifest.standalone.clone()
+            .ok_or("MODULE_STANDALONE_UNAVAILABLE: this package has no independent desktop entry")?;
+        let code_root = super::standalone::prepare_code(&self.installed, &self.root)?;
+        let worker = self.worker.as_mut().ok_or("MODULE_WORKER_UNAVAILABLE")?;
+        let prepared = worker.request_with_wait("module.prepareStandalone", json!({}),
+            Duration::from_secs(20)).await.map_err(|error| error.message)?;
+        if prepared["ready"] != true || !prepared["existing"].is_boolean() {
+            return Err("MODULE_STANDALONE_HANDOFF_INVALID".into());
+        }
+        let existing = prepared["existing"] == true;
+        let mut child = if existing { None } else {
+            match super::standalone::spawn(&entry, &code_root, &self.data) {
+                Ok(child) => Some(child),
+                Err(error) => {
+                    let recovery = worker.request("module.cancelStandalone", json!({})).await;
+                    return Err(match recovery { Ok(_) => error,
+                        Err(recovery) => format!("{error}; recovery: {}", recovery.message) });
+                }
+            }
+        };
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
+        loop {
+            let state = worker.request("module.standaloneStatus", json!({})).await
+                .map_err(|error| error.message)?;
+            if state["ready"] == true {
+                self.error = None;
+                return Ok(json!({"opened":true,"existing":existing,"pid":child.as_ref().and_then(Child::id)}));
+            }
+            if let Some(child) = child.as_mut() {
+                if let Some(exit) = child.try_wait().map_err(|error| error.to_string())? {
+                    let recovery = worker.request("module.cancelStandalone", json!({})).await;
+                    return Err(format!("MODULE_STANDALONE_EXITED: exit={exit}; recovery={}",
+                        recovery.err().map_or_else(|| "restored".into(), |error| error.message)));
+                }
+            }
+            if tokio::time::Instant::now() >= deadline {
+                // Do not kill an application whose independent startup outcome is unknown.
+                return Err("MODULE_STANDALONE_TIMEOUT: independent window readiness is unconfirmed; check its window before retrying".into());
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
     }
 }
@@ -304,6 +354,9 @@ impl ModuleWorker {
             ]);
             if installed.manifest.web_app {
                 expected.extend(["module.webapp", "module.prepareShutdown"]);
+            }
+            if installed.manifest.standalone.is_some() {
+                expected.extend(["module.prepareStandalone", "module.cancelStandalone", "module.standaloneStatus"]);
             }
             if actual != expected || capabilities.len() != actual.len() {
                 return Err("MODULE_CAPABILITIES_MISMATCH".into());

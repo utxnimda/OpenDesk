@@ -46,7 +46,14 @@ const server = http.createServer((req, res) => {
 });
 server.listen(port, '127.0.0.1', () => {
   const actualPort = server.address().port;
-  console.log(`DeepSeek Harness Web UI listening at http://127.0.0.1:${actualPort}/?token=${TOKEN}`);
+  const announce = () => console.log(`DeepSeek Harness Web UI listening at http://127.0.0.1:${actualPort}/?token=${TOKEN}`);
+  if (process.env.DSH_TEST_ANNOUNCE_FILE) {
+    const timer = setInterval(() => {
+      if (!require('node:fs').existsSync(process.env.DSH_TEST_ANNOUNCE_FILE)) return;
+      clearInterval(timer);
+      announce();
+    }, 25);
+  } else announce();
 });
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 """
@@ -76,7 +83,7 @@ class SupervisorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dsh-svc-") as tmp:
             root = Path(tmp)
             data_dir = root / "data"
-            mock_js = root / "mock-dsh.js"
+            mock_js = root / "mock-dsh.cjs"
             mock_js.write_text(MOCK_DSH_JS, encoding="utf-8")
 
             service = DshService(data_dir, version="0.1.0")
@@ -183,7 +190,7 @@ class SupervisorTests(unittest.TestCase):
                 "console.log(JSON.stringify({ ok: true, argv: process.argv.slice(2), prompt: process.env.COREPACK_ENABLE_DOWNLOAD_PROMPT || '' }));\n",
                 encoding="utf-8",
             )
-            mock_dsh_js = root / "mock-dsh-pnpm.js"
+            mock_dsh_js = root / "mock-dsh-pnpm.cjs"
             mock_dsh_js.write_text(
                 r"""
 const http = require('node:http');

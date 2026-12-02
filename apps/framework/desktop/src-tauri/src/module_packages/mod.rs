@@ -2,6 +2,7 @@
 mod tools;
 pub use tools::{PreparedModuleOpen, PreparedToolCall, ToolIdentity};
 mod runtime;
+mod standalone;
 mod static_server;
 mod store;
 
@@ -578,7 +579,15 @@ impl ModuleManager {
         if session.token != token || session.generation != generation {
             return Err("MODULE_SESSION_STALE".into());
         }
-        session.call(method, params).await
+        if method == "module.standalone.open" {
+            if slot.awaiting_ui {
+                return Err("MODULE_NOT_READY".into());
+            }
+            let session = slot.session.as_ref().ok_or("MODULE_SESSION_STALE")?;
+            self.store.lock().map_err(|_| "MODULE_STORE_UNAVAILABLE")?
+                .verify_files(&session.installed)?;
+        }
+        slot.session.as_mut().ok_or("MODULE_SESSION_STALE")?.call(method, params).await
     }
     pub async fn validate_session(
         &self,

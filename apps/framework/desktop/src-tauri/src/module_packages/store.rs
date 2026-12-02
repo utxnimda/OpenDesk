@@ -36,9 +36,32 @@ pub struct Manifest {
     pub target: String,
     pub frontend: String,
     pub worker: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub standalone: Option<StandaloneEntry>,
     pub methods: Vec<String>,
     pub data_schema: u32,
     pub source: Source,
+}
+
+/// A package-owned desktop entry. Callers cannot supply executable paths or arguments.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StandaloneEntry {
+    pub entry: String,
+    pub args: Vec<String>,
+}
+
+impl StandaloneEntry {
+    pub fn validate(&self) -> Result<(), String> {
+        safe_relative(&self.entry)?;
+        if !self.entry.starts_with("worker/") || !self.entry.ends_with(".exe")
+            || self.args.len() > 16
+            || self.args.iter().any(|arg| arg.len() > 2048 || arg.chars().any(|c| c < ' '))
+        {
+            return Err("PACKAGE_STANDALONE_INVALID: expected a package exe and bounded literal arguments".into());
+        }
+        Ok(())
+    }
 }
 
 fn is_false(value: &bool) -> bool {
@@ -224,6 +247,12 @@ impl Manifest {
         }
         if self.web_app != (self.host_api == 2) || (self.web_app && self.worker.is_none()) {
             return Err("PACKAGE_WEB_APP_INVALID: webApp requires hostApi=2 and a worker; hostApi=1 retains the static module contract".into());
+        }
+        if let Some(standalone) = &self.standalone {
+            if !self.web_app {
+                return Err("PACKAGE_STANDALONE_INVALID: standalone handoff requires a webApp worker".into());
+            }
+            standalone.validate()?;
         }
         safe_relative(&self.frontend)?;
         if !self.frontend.starts_with("frontend/") || !self.frontend.ends_with(".html") {
@@ -521,22 +550,7 @@ impl Store {
         let root = package_path
             .canonicalize()
             .map_err(|e| format!("MODULE_FILES_MISSING: {e}"))?;
-        let mut actual = HashSet::new();
-        collect_installed_files(&root, &root, &mut actual)?;
-        if actual.len() != installed.files.len()
-            || actual
-                .iter()
-                .any(|name| !installed.files.contains_key(name))
-        {
-            return Err("MODULE_INTEGRITY_FAILED: unexpected or missing installed files".into());
-        }
-        for (relative, digest) in &installed.files {
-            let path = root.join(safe_relative(relative)?);
-            if sha256_file(&path)? != *digest {
-                return Err("MODULE_INTEGRITY_FAILED: installed files changed".into());
-            }
-        }
-        Ok(())
+        verify_root_files(installed, &root)
     }
     pub fn import_package(
         &mut self,
@@ -696,6 +710,24 @@ impl Store {
     }
 }
 
+pub(super) fn verify_root_files(installed: &Installed, root: &Path) -> Result<(), String> {
+    let metadata = fs::symlink_metadata(root).map_err(|error| error.to_string())?;
+    if !metadata.is_dir() || is_link(&metadata) {
+        return Err("MODULE_INTEGRITY_FAILED: redirected package root".into());
+    }
+    let mut actual = HashSet::new();
+    collect_installed_files(root, root, &mut actual)?;
+    if actual.len() != installed.files.len() || actual.iter().any(|name| !installed.files.contains_key(name)) {
+        return Err("MODULE_INTEGRITY_FAILED: unexpected or missing installed files".into());
+    }
+    for (relative, digest) in &installed.files {
+        if sha256_file(&root.join(safe_relative(relative)?))? != *digest {
+            return Err("MODULE_INTEGRITY_FAILED: installed files changed".into());
+        }
+    }
+    Ok(())
+}
+
 fn is_link(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -820,6 +852,7 @@ fn inspect_archive(path: &Path) -> Result<(Manifest, BTreeMap<String, String>), 
             .worker
             .as_ref()
             .is_some_and(|entry| !files.contains_key(entry))
+        || manifest.standalone.as_ref().is_some_and(|entry| !files.contains_key(&entry.entry))
     {
         return Err("PACKAGE_ENTRY_MISSING".into());
     }
@@ -864,6 +897,18 @@ fn extract_archive(path: &Path, staging: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standalone_entry_is_a_bounded_package_executable() {
+        let valid = StandaloneEntry { entry: "worker/module-worker.exe".into(), args: vec!["--standalone".into()] };
+        valid.validate().unwrap();
+        for entry in ["../outside.exe", "worker/../outside.exe", "C:/outside.exe", "worker/start.cmd", "worker/start.exe:stream"] {
+            assert!(StandaloneEntry { entry: entry.into(), args: vec![] }.validate().is_err());
+        }
+        for args in [vec!["bad\0argument".into()], vec!["bad\nargument".into()], vec!["x".repeat(2049)], vec!["x".into(); 17]] {
+            assert!(StandaloneEntry { entry: valid.entry.clone(), args }.validate().is_err());
+        }
+    }
     #[test]
     fn web_apps_require_explicit_api_two_and_worker_without_changing_legacy_manifests() {
         let base = serde_json::json!({"schemaVersion":1,"id":"demo","label":"Demo","version":"1.0.0","hostApi":1,"target":"windows-x64","frontend":"frontend/index.html","worker":null,"methods":[],"dataSchema":1,"source":{"commit":null,"dirty":true}});

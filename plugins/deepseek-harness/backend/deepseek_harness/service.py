@@ -7,6 +7,7 @@ import threading
 import webbrowser
 
 from .config import ConfigError, ConfigStore, DshConfig, redact_external_url, validate_config_data
+from .desktop_control import read_desktop_state
 from .mcp_bridge import McpToolBridge
 from .probe import probe_environment
 from .proxy import ReverseProxyServer
@@ -53,20 +54,31 @@ class DataLock:
 class DshService:
     """Coordinates config, environment probing, local reverse proxy, and process supervision."""
 
-    def __init__(self, data_dir: Path, *, version: str = "0.1.0"):
+    def __init__(self, data_dir: Path, *, version: str = "0.1.0", desktop: bool = False):
         self.data_dir = Path(data_dir)
         if not self.data_dir.is_absolute():
             raise ValueError("Host must provide an absolute module data directory.")
         self.version = version
         self._lock = threading.RLock()
-        self._data_lock = DataLock(self.data_dir)
+        self._desktop = desktop
+        self._delegated = False
+        self._handoff_pending = False
+        self._handoff_was_running = False
+        self._closed = False
+        try:
+            self._data_lock: DataLock | None = DataLock(self.data_dir)
+        except RuntimeError:
+            if desktop or read_desktop_state(self.data_dir) is None:
+                raise
+            self._data_lock = None
+            self._delegated = True
         self.config_store = ConfigStore(self.data_dir)
         self.proxy = ReverseProxyServer(log_callback=self._on_proxy_log)
         self.mcp = McpToolBridge(version=version)
         self.supervisor = DshSupervisor(
             self.data_dir,
             self.proxy,
-            mcp_info_provider=lambda: (self.mcp.url, self.mcp.token),
+            mcp_info_provider=None if desktop else lambda: (self.mcp.url, self.mcp.token),
         )
         self._config: DshConfig = DshConfig()
         self._config_error: str | None = None
@@ -89,7 +101,8 @@ class DshService:
 
     def start_webapp(self) -> str:
         """Called by OpenDesk host's module.webapp control RPC; binds proxy & MCP immediately (<1s)."""
-        self.mcp.start()
+        if not self._desktop:
+            self.mcp.start()
         url = self.proxy.start()
         self.refresh_probe()
         self._maybe_auto_start()
@@ -97,7 +110,7 @@ class DshService:
 
     def _maybe_auto_start(self) -> None:
         with self._lock:
-            if self._auto_start_attempted or self._config_error or not self._config.autoStart:
+            if self._delegated or self._auto_start_attempted or self._config_error or not self._config.autoStart:
                 return
             self._auto_start_attempted = True
             config = self._config
@@ -144,6 +157,7 @@ class DshService:
         public_config["externalUrlRedacted"] = redact_external_url(config.externalUrl)
         public_config["hasExternalToken"] = "token=" in config.externalUrl.lower()
         public_config["externalUrl"] = redact_external_url(config.externalUrl)
+        standalone = self.standalone_status() if self._delegated else {"running": False, "ready": False}
         return {
             "version": self.version,
             "dataDir": str(self.data_dir),
@@ -152,10 +166,74 @@ class DshService:
             "probe": probe_dict,
             "runtime": self.supervisor.snapshot(),
             "mcp": self.mcp.snapshot(include_token=False),
+            "standalone": {**standalone, "delegated": self._delegated, "pending": self._handoff_pending},
         }
+
+    def _require_owner(self) -> None:
+        if self._closed:
+            raise RuntimeError("SHUTTING_DOWN: 模块正在关闭。")
+        if self._data_lock is None:
+            raise RuntimeError("STANDALONE_RUNNING: 请先关闭 DSH 独立窗口，再点击「返回 OpenDesk」。")
+
+    def _claim_owner(self) -> None:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("SHUTTING_DOWN: 模块正在关闭。")
+            if self._handoff_pending:
+                raise RuntimeError("STANDALONE_STARTING: 独立窗口正在接管，请等待启动完成。")
+            if self._data_lock is None:
+                self._data_lock = DataLock(self.data_dir)
+                self._delegated = False
+                self._load_initial_config()
+
+    def prepare_standalone(self) -> dict:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("SHUTTING_DOWN: 模块正在关闭。")
+            existing = read_desktop_state(self.data_dir, activate=True) if self._delegated else None
+            if existing is not None:
+                return {"ready": True, "existing": True}
+            if self._handoff_pending:
+                raise RuntimeError("STANDALONE_STARTING: 上一次独立启动尚未确认，请稍后重试。")
+            self._claim_owner()
+            self._require_owner()
+            if self._config_error:
+                raise ConfigError("CONFIG_CORRUPTED", self._config_error)
+            snapshot = self.supervisor.snapshot()
+            if snapshot["install"]["state"] == "running" or snapshot["sourceTask"]["state"] == "running":
+                raise RuntimeError("DSH_BUSY: 请等待安装或源码任务结束后，再独立运行。")
+            self._handoff_was_running = snapshot["state"] in ("running", "starting")
+            stopped = self.supervisor.stop(wait=True)
+            if stopped["state"] == "stopping":
+                raise RuntimeError("DSH_STOPPING: 托管实例尚未退出，未交出数据目录。")
+            self.mcp.sync_tools([], host_meta_enabled=False)
+            self._handoff_pending = True
+            self._delegated = True
+            self._data_lock.close()
+            self._data_lock = None
+            self.supervisor.append_log("system", "已停止托管实例并交出数据目录，等待 DSH 独立窗口接管。")
+            return {"ready": True, "existing": False}
+
+    def standalone_status(self) -> dict:
+        state = read_desktop_state(self.data_dir)
+        if state is not None:
+            self._handoff_pending = False
+            return state
+        return {"running": False, "ready": False}
+
+    def cancel_standalone(self) -> dict:
+        with self._lock:
+            if read_desktop_state(self.data_dir) is not None:
+                raise RuntimeError("STANDALONE_RUNNING: 独立实例已经接管，保留其运行状态。")
+            self._handoff_pending = False
+            self._claim_owner()
+            restart = self._handoff_was_running
+            self._handoff_was_running = False
+        return self.start_dsh() if restart else self.status()
 
     def configure(self, params: dict) -> dict:
         with self._lock:
+            self._require_owner()
             if self._config_error:
                 raise ConfigError(
                     "CONFIG_LOCKED",
@@ -180,6 +258,7 @@ class DshService:
         return self.status()
 
     def start_dsh(self) -> dict:
+        self._claim_owner()
         with self._lock:
             if self._config_error:
                 raise ConfigError("CONFIG_CORRUPTED", self._config_error)
@@ -197,30 +276,36 @@ class DshService:
         return self.status()
 
     def stop_dsh(self) -> dict:
+        self._require_owner()
         self.supervisor.stop(wait=True)
         return self.status()
 
     def restart_dsh(self) -> dict:
+        self._require_owner()
         self.supervisor.stop(wait=True)
         return self.start_dsh()
 
     def install_cli(self) -> dict:
+        self._require_owner()
         with self._lock:
             config = self._config
         self.supervisor.start_install(config)
         return self.status()
 
     def cancel_install(self) -> dict:
+        self._require_owner()
         self.supervisor.cancel_install()
         return self.status()
 
     def source_install(self) -> dict:
+        self._require_owner()
         with self._lock:
             config = self._config
         self.supervisor.start_source_task(config, "install", on_succeeded=self.refresh_probe)
         return self.status()
 
     def source_build(self, *, restart_after: bool = False) -> dict:
+        self._require_owner()
         with self._lock:
             config = self._config
 
@@ -233,6 +318,7 @@ class DshService:
         return self.status()
 
     def cancel_source_task(self) -> dict:
+        self._require_owner()
         self.supervisor.cancel_source_task()
         return self.status()
 
@@ -250,6 +336,7 @@ class DshService:
         return {"opened": True, "url": f"{origin}/"}
 
     def mcp_sync(self, tools: list, *, host_meta_enabled: bool | None = None) -> dict:
+        self._require_owner()
         return self.mcp.sync_tools(tools, host_meta_enabled=host_meta_enabled)
 
     def mcp_poll(self) -> dict:
@@ -263,10 +350,13 @@ class DshService:
         return self.supervisor.prepare_shutdown()
 
     def close(self) -> None:
+        self._closed = True
         try:
             self.mcp.close()
         finally:
             try:
                 self.supervisor.close()
             finally:
-                self._data_lock.close()
+                if self._data_lock is not None:
+                    self._data_lock.close()
+                    self._data_lock = None
