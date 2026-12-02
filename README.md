@@ -2,7 +2,9 @@
 
 OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk`，使用 OpenDesk 名称、构建产物和独立数据目录。本仓库从经过检查的源码快照建立全新 Git 历史，不导入旧提交、标签或生成产物。既有版本历史和验证记录保留原始名称、路径及历史含义，不能代替当前 OpenDesk 的构建与运行验证。
 
-**正式交付（2026-11-25）**　[OpenDesk 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0) 仅随附[塔防山贼助手 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)，[DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 独立下载导入。App 0.22.0 来自干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb`（主分支与 `v0.22.0` 标签 CI 全通），两个独立页签保留其干净构建提交 `d57e300f580329113fcae9e9c8388cc3b07e6502`；全部 14 个远端附件已重新下载并核对大小与 SHA-256。
+**正式交付（2026-12-02）**　[OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0) 随附塔防山贼助手 0.10.3。[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 和[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)按需独立下载，在「功能管理」导入并启用。
+
+**历史交付（2026-11-25）**　[OpenDesk 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0) 仅随附[塔防山贼助手 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)，[DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 独立下载导入。App 0.22.0 来自干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb`（主分支与 `v0.22.0` 标签 CI 全通），两个独立页签保留其干净构建提交 `d57e300f580329113fcae9e9c8388cc3b07e6502`；全部 14 个远端附件已重新下载并核对大小与 SHA-256。
 
 **历史交付（2026-11-23）**　[OpenDesk 0.21.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.21.0) 仅随附[塔防山贼助手 0.10.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.1)，[AI 工作台 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fai-workbench%2Fv0.5.2) 独立下载导入。三个版本均从干净提交 `e3b2c821f709787e03dd2c69871db9c030578444` 构建，主分支与三个发布标签的 CI 均通过。App 的 6 个附件和两个页签各 4 个附件，共 14 个，均已从远端重新下载并核对大小与 SHA-256；随附塔防与独立包字节一致。
 
@@ -16,7 +18,7 @@ OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk
 
 面向 Windows 的本地桌面工具台，用于挂载和开发独立功能。基于 **Tauri 2 + Vue 3 / TypeScript + Python worker**，通用框架管理窗口、设置和后台通信，业务模块各自负责界面与逻辑。
 
-**最新公开版本为 [v0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0)**（2026-11-25） · [下载索引](docs/downloads.md) · [更新记录](CHANGELOG.md) · [页签包](docs/module-packages.md) · [版本维护](docs/versioning.md) · [发布手册](docs/releasing.md)
+**最新公开宿主 [v0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)**（2026-12-02） · [下载索引](docs/downloads.md) · [更新记录](CHANGELOG.md) · [页签包](docs/module-packages.md) · [版本维护](docs/versioning.md) · [发布手册](docs/releasing.md)
 
 ## 正式页签与本地开发测试
 
@@ -24,7 +26,7 @@ OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk
 
 本地开发页签 **UE 启动器 0.1.0** 可按 P4 工作区或手动添加的 `.uproject` 启动 Editor、客户端或服务端，保存参数预设，并排队或并行构建 Win64 包。用 `npm run build:module -- ue-launcher` 构建后在「功能管理」导入。本页签独立打包，详细操作和适用范围见 [UE 启动器](plugins/ue-launcher/README.md)。
 
-本地开发版宿主 `0.23.0` 新增已验证包内独立应用入口，DSH `0.5.0` 顶栏「独立运行」打开顶层窗口，并在退出 OpenDesk 后继续运行。嵌入与独立入口复用会话、插件和模型配置，通过数据锁交接避免同时写入；关闭独立窗口后可返回页签。当前公开下载仍为上方正式版本；本地实现及验证范围见 [DSH 说明](docs/deepseek-harness.md)。
+OpenDesk 0.23.0 支持包内独立应用入口。在 DSH 0.5.2 顶栏点击「独立运行」可打开顶层窗口，退出 OpenDesk 后仍可继续使用。两个入口复用会话、插件和模型配置，通过数据锁交接写入权限。关闭独立窗口后可返回页签。[DSH 说明](docs/deepseek-harness.md)
 
 OpenDesk **0.21.0** 新增「数据简报」风格，位于「设置 → 风格与配色」。建议配色为沙砾暖调，采用暖灰纸面、黑色标签、橙色强调和细线表格。正式塔防 **0.10.1** 与 AI 工作台 **0.5.2** 采纳新的共享风格。原塔防 0.10.0、AI 工作台 0.5.0 和 0.5.1 的本地包保留。
 
@@ -34,7 +36,7 @@ OpenDesk 0.20.1 为主视图页签提供可选的桌宠头像接口，虚拟伙�
 
 页签前端是独立构建的 HTML/JS/CSS，后台是每包自己的 worker 和依赖。切换版本同时更换对应前后端，不重编译宿主；其他页签的运行实例保持独立。禁用保留所选版本和数据。首版数据 schema 必须精确兼容，不执行自动迁移、回退或删除数据。
 
-当前正式塔防版本为 **0.10.1**，宿主为 **0.21.0**。塔防提供供 AI 工作台 API 会话使用的授权只读统计摘要，并同步共享外观样式；既有存档分析、统计排行与明细公式功能保留。升级 App 保留个人固定选择，需要在「功能管理」手动选择新页签版本。透明窗口需要宿主 0.18.0 或更新，AI 工具中介需要 0.19.0 或更新；实际游戏视觉和长时间性能仍以既有验收边界为准。
+当前宿主 **0.23.0** 随附塔防 **0.10.3**。塔防提供供 AI 工作台 API 会话使用的授权只读统计摘要，并同步共享外观样式；既有存档分析、统计排行与明细公式功能保留。升级 App 保留个人固定选择，需要在「功能管理」手动选择新页签版本。透明窗口需要宿主 0.18.0 或更新，AI 工具中介需要 0.19.0 或更新；实际游戏视觉和长时间性能仍以既有验收边界为准。
 
 0.7.0 新增复用同一模块 worker 的原生透明排行榜窗口，已完成构建、自动化和通用原生窗口链路验证，游戏上的透明叠加视觉尚未验收。这些结果不代替 0.7.1 的验证；此前 **0.6.1** 也保留为已完成本地限定范围验收的不可变包。塔防继续基于 Git 主线 0.1.9 开发，没有合入本机 0.3.0；保留指定存档的灵物地图、灵气排名和 23 层存档支持，以及人物工作统计、伤害分类、固定人物与公式详情。用户此前确认 0.5.2 修复入口的游戏画面正常、采集初始化成功；此前已只读核对游戏内三份采集脚本与当前源码一致，无需为本次明细修复重装入口；新字段的实际工作/伤害事件与长时间性能尚未完整验证，具体实现范围见[模块说明](docs/tower-assistant.md)。
 
@@ -266,7 +268,7 @@ npm run release:stage -- app
 npm run release:stage -- module tower-assistant
 ```
 
-历史版本继续保留原发布目录。本次 2026-11-23 使用 `dist/releases/app/0.21.0/`、`dist/releases/modules/tower-assistant/0.10.1/` 和 `dist/releases/modules/ai-workbench/0.5.2/`。`release:stage` 只整理本地附件，不提交、打标签或上传；暂存时要求干净源码、真实构建收据、版本及全部摘要一致，已有版本目录拒绝覆盖。发布结果文档另作后续提交，不移动构建标签。
+历史版本继续保留原发布目录。2026-11-23 使用 `dist/releases/app/0.21.0/`、`dist/releases/modules/tower-assistant/0.10.1/` 和 `dist/releases/modules/ai-workbench/0.5.2/`。`release:stage` 只整理本地附件，不提交、打标签或上传；暂存时要求干净源码、真实构建收据、版本及全部摘要一致，已有版本目录拒绝覆盖。发布结果文档另作后续提交，不移动构建标签。
 
 上传时只使用各暂存目录中审核通过的明确文件清单。不得递归上传整个 `dist`、本机 imports/installed、测试 fixture、缓存或其他分支产物。新增/更新的正式页签按自己的 ID/版本独立构建、暂存与发布下载；本机安装或导入行为不产生发布授权，也不自动加入分发清单。
 
@@ -333,4 +335,4 @@ docs/                             工程规范、架构和验证
 
 ## DeepSeek Harness 独立页签
 
-`deepseek-harness` 是独立的 `hostApi: 2` Web App 页签（最新正式版 [0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1)），通过包内监督 worker、本地 HTTP/WebSocket 反向代理、本地源码构建与 `dev:web` 热开发工作流、零配置自动注入的 OpenDesk 跨页签 MCP 桥接与路由 Skill 完整承载原生 `dsh web`（Cordis 插件、MCP、Subagents、Plan 与定时任务）。默认隔离 `DSH_HOME` 于模块数据目录，并支持连接外部独立运行的 `dsh web` 实例。可用 `npm run test:dsh` 检查、`npm run build:module -- deepseek-harness`（或 `dsh`）单独构建。详见 [DeepSeek Harness 页签说明](docs/deepseek-harness.md) 与 [DSH × OpenDesk 页签操控链路统一规划](docs/dsh-opendesk-automation-plan.md)。
+`deepseek-harness` 是独立的 `hostApi: 2` Web App 页签（当前版本 [0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2)），通过包内监督 worker、本地 HTTP/WebSocket 反向代理、本地源码构建与 `dev:web` 热开发工作流、零配置自动注入的 OpenDesk 跨页签 MCP 桥接与路由 Skill 完整承载原生 `dsh web`（Cordis 插件、MCP、Subagents、Plan 与定时任务）。默认隔离 `DSH_HOME` 于模块数据目录，并支持连接外部独立运行的 `dsh web` 实例。可用 `npm run test:dsh` 检查、`npm run build:module -- deepseek-harness`（或 `dsh`）单独构建。详见 [DeepSeek Harness 页签说明](docs/deepseek-harness.md) 与 [DSH × OpenDesk 页签操控链路统一规划](docs/dsh-opendesk-automation-plan.md)。

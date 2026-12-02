@@ -2,6 +2,15 @@
 
 # 验证记录
 
+## 2026-12-02 · OpenDesk 0.23.0、DeepSeek Harness 0.5.2 与程序索引 0.1.3
+
+- **OpenDesk 0.23.0** 和 **DSH 0.5.2** 来自干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341`。App 只随附塔防 0.10.3。便携版 `OpenDesk.exe` 与构建收据的 SHA-256 一致。在独立数据目录执行 `scripts/smoke.ps1` 时，Windows 在创建进程阶段返回“操作已被用户取消”，没有生成桌面 smoke 报告。此次未执行安装与卸载验证。
+- **DSH 0.5.2** 通过项目的 `tests/frozen_smoke.py`。测试从正式包读取冻结 worker，验证版本身份、回环代理、MCP 同步、非法参数拒绝、排空和正常退出。此次未启动真实 DSH 会话。
+- **程序索引 0.1.3** 来自干净提交 `78514d9e72dae96be337e845e778a32f8bfce02d`。独立包为 9,117,304 字节，内部与外部模块清单逐字节相同，63 个 ZIP 条目与冻结载荷通过审计。在隔离数据目录用真实 ModuleManager 导入并启用，用 Edge 加载页签和包内 worker。默认扫描发现 197 项，加入便携程序样例后为 198 项。已实测来源筛选、手动分类、取消扫描、刷新和重新打开后保留分类，以及恢复自动分类，前端错误为零。程序索引自身的 12 项自动化测试通过。
+- **远端交付** 已逐项核对三个标签的目标提交及三份中文发布说明。三个 Release 的全部 14 个附件已重新下载，大小、SHA-256 及分发清单中的 11 项摘要均一致。GitHub 最新 Release 指向宿主 `v0.23.0`。
+- **CI** [宿主标签检查](https://github.com/utxnimda/OpenDesk/actions/runs/46867984149) 的三个作业均通过。[DSH 标签检查](https://github.com/utxnimda/OpenDesk/actions/runs/46867983772) 首次执行 MCP 回环请求时遇到 Windows 10053，在同一提交上重跑了失败作业。
+- [程序索引源码提交](https://github.com/utxnimda/OpenDesk/actions/runs/46867391445)和[程序索引标签](https://github.com/utxnimda/OpenDesk/actions/runs/46867655511)均通过桌面及作品管理器检查。全量源码检查中的三项 UE 启动器用例在 Windows 临时目录短路径下失败；[父提交](https://github.com/utxnimda/OpenDesk/actions/runs/46848839187)有同样的失败记录。[版本与附件](downloads.md)
+
 ## 2026-12-02 · UE 启动器 0.1.0 本地开发包
 
 独立页签包 `ue-launcher-0.1.0.ndpkg` 共 67 个文件，9,388,974 字节，SHA-256 为 `854d5754cdf120ae411c89fcdf0a4082531f5fd13a1c560dd0a60cd863e418a0`。本次包源自未提交的本地工作树，未上传 Release。

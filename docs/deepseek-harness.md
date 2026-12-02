@@ -1,6 +1,6 @@
 # DeepSeek Harness 独立页签
 
-`deepseek-harness` 是 OpenDesk 的独立 `hostApi: 2`（`webApp: true`）页签包（当前本地源码版本 `0.5.2`），用于完整承载 [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) 的原生 Web 应用及全部 Cordis 插件逻辑。独立应用入口需要本地宿主 `0.23.0` 或更新版本；当前公开下载仍为 `0.4.1`。
+`deepseek-harness` 是 OpenDesk 的独立 `hostApi: 2`（`webApp: true`）页签包，用于承载 DeepSeek Harness 的原生 Web 应用及 Cordis 插件。0.5.2 支持嵌入 OpenDesk 或以独立窗口运行，独立入口需要 OpenDesk 0.23.0 或更新版本。[下载 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) · [DeepSeek Harness 项目](https://github.com/deepseek-ai/deepseek-harness)
 
 关于未来通过 DSH 自然语言操作 OpenDesk 其他页签的端到端架构规划，见 [DSH × OpenDesk 页签操控链路统一规划](dsh-opendesk-automation-plan.md)。
 
@@ -59,7 +59,7 @@ python -m pip install --no-build-isolation -r plugins/deepseek-harness/packaging
 npm run build:module -- deepseek-harness
 ```
 
-构建产物位于 `dist/modules/deepseek-harness/<版本>/`（当前正式版 [0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1)，SHA-256 `6500ff1096cdf01fdd8206abb68b39dff87d2ec1775797e1ee14d5780b2cbfad`）。已完成本地源码实现、自动化测试、真实 `@deepseek-ai/dsh` 与本地源码构建产物联调（含零配置 MCP 自动连接）、冻结 `.ndpkg` 验收与独立 Release 发布；导入不自动修改任何用户的既有页签选择。
+构建产物位于 `dist/modules/deepseek-harness/<版本>/`。0.5.2 的 `.ndpkg` 来自干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341`，SHA-256 为 `6b13a5b112e8852881c0b0ad2533857b7ef007ec7003ba2aff7f973b7db6a070`。包内冻结 worker 的协议、回环代理和关闭排空已通过本地复验。0.4.1 的联调与历史摘要见[下载索引](downloads.md)和[验证记录](verification.md)。
 
 2026-12-01 本地 `0.4.3` 修复托管自动登录：通过 Vue 类型检查、4 项前端测试和 25 项 Python 测试，覆盖真实子进程先监听、后输出令牌的顺序，以及旧进程通知、换票失败、鉴权超时和已有会话保护。冻结包身份、代理、参数校验及关闭排空检查通过。已在本机 OpenDesk 导入并选择 `0.4.3`，确认新 Worker 启动；无需手填 token 的代理请求返回 HTTP 200，未登录的直连请求仍返回 401，并在浏览器实际看到 DSH 主界面。该包仅本地更新，未创建 Release 或上传附件。
 

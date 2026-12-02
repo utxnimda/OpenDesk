@@ -1,5 +1,7 @@
 # App 与页签下载
 
+2026-12-02 已公开 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 和[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。宿主与 DSH 的构建来源为干净提交 `69d6eee00ddb8bab52cc9a169fbc51ef62645341`，程序索引为干净提交 `78514d9e72dae96be337e845e778a32f8bfce02d`。GitHub 的最新版本为 App 0.23.0。三个 Release 的 14 个附件均已从远端重新下载，逐一核对大小和 SHA-256。
+
 2026-11-25 已公开 [OpenDesk 0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0)、[DeepSeek Harness 0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) 与 [塔防山贼助手 0.10.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.3)。App 仅随附塔防 0.10.3，DeepSeek Harness 0.4.1 独立下载导入。App 0.22.0 从干净提交 `184b965ea31554d0e128a474861566a8f3fe2fcb` 构建，两个模块包保持其真实干净构建来源 `d57e300f580329113fcae9e9c8388cc3b07e6502`；全部 14 个远端附件已重新下载并逐项核对大小与 SHA-256。
 
 2026-11-23 已公开 [OpenDesk 0.21.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.21.0)、[塔防山贼助手 0.10.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.1) 和 [AI 工作台 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fai-workbench%2Fv0.5.2)。App 仅随附塔防，AI 独立导入。三个版本均从干净提交 `e3b2c821f709787e03dd2c69871db9c030578444` 构建，14 个附件已重新下载并核对大小与 SHA-256。
@@ -10,6 +12,7 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 
 | 版本 | Windows x64 下载 | 随附页签 |
 |---|---|---|
+| [0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/OpenDesk_0.23.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/OpenDesk_0.23.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.23.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.3 |
 | [0.22.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.22.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/OpenDesk_0.22.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/OpenDesk_0.22.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.22.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.3（与独立包一致）；DeepSeek Harness 0.4.1 独立下载 |
 | [0.21.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.21.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/OpenDesk_0.21.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/OpenDesk_0.21.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.21.0/SHA256SUMS.txt) | 塔防山贼助手 0.10.1（与独立包一致） |
 | [0.20.1](https://github.com/utxnimda/OpenDesk/releases/tag/v0.20.1) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.20.1/OpenDesk_0.20.1_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.20.1/OpenDesk_0.20.1_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.20.1/SHA256SUMS.txt) | 塔防山贼助手 0.9.5（与独立包一致） |
@@ -20,7 +23,7 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 | [0.12.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.12.0) | [安装器](https://github.com/utxnimda/OpenDesk/releases/download/v0.12.0/OpenDesk_0.12.0_x64-setup.exe) · [便携包](https://github.com/utxnimda/OpenDesk/releases/download/v0.12.0/OpenDesk_0.12.0_windows-x64_portable.zip) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/v0.12.0/SHA256SUMS.txt) | 塔防山贼助手 0.1.7 |
 | [0.6.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.6.0) | 历史 Release 中保留原产物与校验文件 | 以该历史版本清单为准 |
 
-便携包需要完整解压后启动 `OpenDesk.exe`。当前 App 0.22.0 只随附塔防 0.10.3。DeepSeek Harness 0.4.1、虚拟伙伴 0.8.2、AI 工作台 0.5.2 和作品管理器 0.3.1 按需单独导入。升级 App 保留已有精确版本选择，不自动切换或删除个人插件。部署工作台、模块测试台二进制、外部导入包和私人数据不属于公开交付。
+便携包需要完整解压后启动 `OpenDesk.exe`。当前 App 0.23.0 只随附塔防 0.10.3。DeepSeek Harness 0.5.2、程序索引 0.1.3、虚拟伙伴 0.8.2、AI 工作台 0.5.2 和作品管理器 0.3.1 按需单独导入。升级 App 保留已有精确版本选择，不自动切换或删除个人插件。部署工作台、模块测试台二进制、外部导入包和私人数据不属于公开交付。
 
 ## 正式页签
 
@@ -28,9 +31,18 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 
 | 版本 | 独立下载 | 契约 |
 |---|---|---|
+| [0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fdeepseek-harness%2Fv0.5.2/deepseek-harness-0.5.2.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fdeepseek-harness%2Fv0.5.2/SHA256SUMS.txt) | Windows x64、hostApi 2、dataSchema 1。独立应用入口需要 OpenDesk 0.23.0 或更新版本 |
 | [0.4.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.4.1) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fdeepseek-harness%2Fv0.4.1/deepseek-harness-0.4.1.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fdeepseek-harness%2Fv0.4.1/SHA256SUMS.txt) | Windows x64、hostApi 2、webApp true、dataSchema 1；推荐搭配 OpenDesk 0.22.0 |
 
-完整承载原生 `dsh web`，支持托管隔离/外部连接/本地源码仓开发模式，以及零配置自动注入的 OpenDesk 跨页签 MCP 桥接与 `opendesk-workbench` 路由 Skill。包 SHA-256 为 `6500ff1096cdf01fdd8206abb68b39dff87d2ec1775797e1ee14d5780b2cbfad`。[DeepSeek Harness 页签说明](deepseek-harness.md) · [页签操控链路规划](dsh-opendesk-automation-plan.md)
+完整承载原生 `dsh web`，支持托管隔离/外部连接/本地源码仓开发模式，以及零配置自动注入的 OpenDesk 跨页签 MCP 桥接与 `opendesk-workbench` 路由 Skill。0.5.2 包 SHA-256 为 `6b13a5b112e8852881c0b0ad2533857b7ef007ec7003ba2aff7f973b7db6a070`，0.4.1 为 `6500ff1096cdf01fdd8206abb68b39dff87d2ec1775797e1ee14d5780b2cbfad`。[DeepSeek Harness 页签说明](deepseek-harness.md) · [页签操控链路规划](dsh-opendesk-automation-plan.md)
+
+### program-index / 程序索引
+
+| 版本 | 独立下载 | 契约 |
+|---|---|---|
+| [0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fprogram-index%2Fv0.1.3/program-index-0.1.3.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fprogram-index%2Fv0.1.3/SHA256SUMS.txt) | Windows x64、hostApi 1、dataSchema 1 |
+
+扫描本机 Windows 应用，也可指定目录查找便携程序。支持按名称、路径、来源和分类检索，并保留手动分类。包 SHA-256 为 `44ba4a447e896226e0d7638e2908be47f32cd2f05ee00e85b19b04c61eeef668`。
 
 ### virtual-partner / 虚拟伙伴
 
