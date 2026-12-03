@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { AppWindow, ChevronLeft, ChevronRight, Folder, Folders, ListFilter, Pencil, RefreshCw, ScanLine, Search, Settings2, Square, Tag, X } from '@lucide/vue';
+import { AppWindow, ChevronRight, ChevronLeft, Columns2, Folders, Grid2X2, List, ListFilter, RefreshCw, ScanLine, Search, Settings2, Square, X } from '@lucide/vue';
 import { errorMessage, type LimitedHost } from '../../../framework/module-sdk/src/index';
 import ScopeDialog from './ScopeDialog.vue';
+import ProgramLauncher from './ProgramLauncher.vue';
+import { ALL_PROGRAMS_ICON, categoryIcon, categoryIconKey } from './categories';
 import { confirmOnEnter } from './keyboard';
-import { sourceLabels, type IndexState, type Program, type QueryResult } from './types';
+import { sourceLabels, type IconsResult, type IndexState, type Program, type ProgramFilters, type QueryResult } from './types';
 
 const props = defineProps<{ host: LimitedHost }>();
 const state = ref<IndexState | null>(null);
@@ -18,6 +20,16 @@ const source = ref('');
 const category = ref('');
 const page = ref(1);
 const pageSize = 12;
+const layouts = [
+  { id: 'grid', label: '网格', icon: Grid2X2 },
+  { id: 'list', label: '紧凑列表', icon: List },
+  { id: 'split', label: '分栏', icon: Columns2 },
+] as const;
+const layout = ref<typeof layouts[number]['id']>('grid');
+const selectedFamily = ref('');
+const filters = computed<ProgramFilters>(() => ({ search: keyword.value.trim(), category: category.value, source: source.value }));
+const appliedFilters = ref<ProgramFilters>({ search: '', category: '', source: '' });
+const detailKey = computed(() => JSON.stringify([state.value?.updatedAt, appliedFilters.value]));
 const pages = computed(() => Math.max(1, Math.ceil((results.value?.total ?? 0) / pageSize)));
 const filtered = computed(() => Boolean(keyword.value.trim() || source.value || category.value));
 const scanning = computed(() => state.value?.scan.status === 'running' || state.value?.scan.status === 'cancelling');
@@ -28,6 +40,7 @@ const editing = ref<Program | null>(null);
 const categoryInput = ref('');
 const categoryDialog = ref<HTMLDialogElement>();
 const categories = computed(() => (results.value?.categories ?? []).filter(item => item.count > 0 || item.name === category.value));
+const currentCategoryIcon = computed(() => (category.value ? categoryIcon(category.value) : ALL_PROGRAMS_ICON));
 const updated = computed(() => state.value?.updatedAt
   ? new Date(state.value.updatedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -36,14 +49,40 @@ let stateSequence = 0;
 let pollTimer: ReturnType<typeof setTimeout>;
 let searchTimer: ReturnType<typeof setTimeout>;
 
+async function loadIcons(ids: string[], sequence: number) {
+  if (!ids.length) return;
+  try {
+    const response = await props.host.callWorker<IconsResult>('programs.icons', { ids });
+    if (sequence !== querySequence || !results.value) return;
+    const resolved = response?.icons ?? {};
+    for (const family of results.value.items) {
+      const item = family.representative;
+      if (Object.hasOwn(resolved, item.id)) {
+        item.icon = resolved[item.id] ?? null;
+        item.iconPending = false;
+      }
+    }
+    if (editing.value && Object.hasOwn(resolved, editing.value.id)) {
+      editing.value.icon = resolved[editing.value.id] ?? null;
+    }
+  } catch {
+    if (sequence !== querySequence || !results.value) return;
+    for (const family of results.value.items) {
+      const item = family.representative;
+      if (ids.includes(item.id)) item.iconPending = false;
+    }
+  }
+}
+
 async function query() {
   clearTimeout(searchTimer);
   const sequence = ++querySequence;
   querying.value = true;
   queryError.value = '';
   try {
-    const result = await props.host.callWorker<QueryResult>('programs.query', {
-      search: keyword.value.trim(), category: category.value, source: source.value,
+    const criteria = filters.value;
+    const result = await props.host.callWorker<QueryResult>('programs.families', {
+      ...criteria,
       offset: (page.value - 1) * pageSize, limit: pageSize,
     });
     if (sequence !== querySequence) return;
@@ -52,7 +91,12 @@ async function query() {
       page.value = lastPage;
       await query();
     } else {
+      appliedFilters.value = criteria;
       results.value = result;
+      if (!result.items.some(family => family.id === selectedFamily.value)) selectedFamily.value = '';
+      if (!selectedFamily.value && layout.value === 'split') selectedFamily.value = result.items[0]?.id ?? '';
+      const pendingIds = result.items.map(family => family.representative).filter(item => item.iconPending).map(item => item.id);
+      if (pendingIds.length) void loadIcons(pendingIds, sequence);
     }
   } catch (error) {
     if (sequence === querySequence) queryError.value = errorMessage(error);
@@ -99,14 +143,24 @@ function goToPage(number: number) {
   void query();
 }
 
+function selectFamily(id: string) {
+  selectedFamily.value = selectedFamily.value === id && layout.value !== 'split' ? '' : id;
+}
+
+function setLayout(view: typeof layout.value) {
+  layout.value = view;
+  if (view === 'split' && !selectedFamily.value) selectedFamily.value = results.value?.items[0]?.id ?? '';
+}
+
 function resetFilters() {
   keyword.value = '';
   category.value = '';
   source.value = '';
 }
 
-function displaySources(sources: string[]) {
-  return sources.map(sourceId => sourceLabels[sourceId] ?? sourceId).join(' · ');
+function handleIconError(item: Program) {
+  item.icon = null;
+  item.iconPending = false;
 }
 
 function openScope() {
@@ -202,20 +256,34 @@ onBeforeUnmount(() => {
     <div class="index-workspace">
       <aside class="category-panel" aria-label="按分类浏览">
         <h2><ListFilter :size="16" />分类</h2>
-        <button class="category-filter" :aria-pressed="!category" @click="category = ''">
-          <Folders :size="16" /><span>全部程序</span><small>{{ state?.count.toLocaleString() ?? '—' }}</small>
+        <button class="category-filter" data-icon-key="all" :aria-pressed="!category" @click="category = ''">
+          <component :is="ALL_PROGRAMS_ICON" :size="15" aria-hidden="true" /><span>全部程序</span><small>{{ state?.familyCount?.toLocaleString() ?? '—' }}</small>
         </button>
-        <button v-for="item in categories" :key="item.name" class="category-filter" :aria-pressed="category === item.name" @click="category = item.name">
-          <Folder :size="15" /><span>{{ item.name }}</span><small>{{ item.count.toLocaleString() }}</small>
+        <button
+          v-for="item in categories"
+          :key="item.name"
+          class="category-filter"
+          :data-icon-key="categoryIconKey(item.name)"
+          :aria-pressed="category === item.name"
+          @click="category = item.name"
+        >
+          <component :is="categoryIcon(item.name)" :size="15" aria-hidden="true" /><span>{{ item.name }}</span><small>{{ item.count.toLocaleString() }}</small>
         </button>
       </aside>
       <section class="program-panel" aria-labelledby="program-list-title">
         <div class="list-heading">
+          <component :is="currentCategoryIcon" :size="17" class="list-heading-icon" aria-hidden="true" />
           <h2 id="program-list-title">{{ category || '全部程序' }}</h2>
           <span v-if="results && !queryError && !querying">{{ results.total.toLocaleString() }} 项</span>
+          <div class="view-options" role="group" aria-label="展示方式">
+            <button v-for="view in layouts" :key="view.id" type="button" :aria-pressed="layout === view.id" :title="view.label"
+              :aria-label="view.label" @click="setLayout(view.id)">
+              <component :is="view.icon" :size="15" aria-hidden="true" /><span>{{ view.label }}</span>
+            </button>
+          </div>
         </div>
         <div class="index-toolbar">
-          <label class="search-box"><Search :size="17" aria-hidden="true" /><input v-model="keyword" type="search" aria-label="搜索程序名称或路径" placeholder="搜索程序名称或路径" maxlength="128" /></label>
+          <label class="search-box"><Search :size="17" aria-hidden="true" /><input v-model="keyword" type="search" aria-label="搜索名称、版本或路径" placeholder="搜索名称、版本或路径" maxlength="128" /></label>
           <select v-model="source" class="index-select" aria-label="按来源筛选"><option value="">全部来源</option>
             <option v-for="(label, id) in sourceLabels" :key="id" :value="id">{{ label }}</option>
           </select>
@@ -225,24 +293,31 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="(!state || !results) && !stateError" class="index-empty" role="status">正在读取索引…</div>
         <template v-else-if="results">
-          <div v-if="results.items.length" class="program-list" :aria-busy="querying">
-            <article v-for="item in results.items" :key="item.id" class="program-row">
-              <AppWindow class="program-icon" :size="18" aria-hidden="true" />
-              <div class="program-info">
-                <h3>{{ item.name }}</h3>
-                <p class="program-path" dir="auto" :title="item.target">{{ item.target }}</p>
-                <span class="program-sources">{{ displaySources(item.sources) }}</span>
-              </div>
-              <button class="category-tag" :aria-label="'更改 ' + item.name + ' 的分类，当前为' + item.category" @click="editCategory(item)">
-                <Tag :size="13" /><span>{{ item.category }}</span><Pencil :size="12" aria-hidden="true" />
+          <div v-if="results.items.length" class="family-browser" :class="'view-' + layout" :aria-busy="querying" aria-label="应用与启动选项"
+            :style="{ '--family-rows': results.items.length }">
+            <article v-for="family in results.items" :key="family.id" class="program-card" :class="{ 'is-selected': selectedFamily === family.id }" :aria-labelledby="'program-' + family.id">
+              <button type="button" class="family-overview" :disabled="querying" :aria-expanded="selectedFamily === family.id"
+                :aria-label="'选择 ' + family.name + ' 的版本和入口'" @click="selectFamily(family.id)">
+                <div class="program-icon-frame" aria-hidden="true">
+                  <img v-if="family.representative.icon" class="program-icon-image" :src="family.representative.icon" alt="" width="32" height="32"
+                    draggable="false" @error="handleIconError(family.representative)" />
+                  <span v-else class="program-icon-placeholder"><AppWindow class="program-icon" :size="18" /></span>
+                </div>
+                <div class="program-info">
+                  <strong :id="'program-' + family.id">{{ family.name }}</strong>
+                  <span class="program-sources"><template v-if="family.knownVersionCount > 1">{{ family.knownVersionCount }} 个已识别版本 · </template>{{ family.installationCount }} 个安装位置<template v-if="family.matchedCount !== family.installationCount"> · 匹配 {{ family.matchedCount }} 个</template></span>
+                </div>
+                <ChevronRight class="overview-arrow" :size="15" aria-hidden="true" />
               </button>
+              <ProgramLauncher :key="detailKey" :host="host" :family="family" :filters="appliedFilters" :expanded="selectedFamily === family.id"
+                :disabled="querying" @edit="editCategory" />
             </article>
           </div>
           <div v-else-if="!querying" class="index-empty">
             <component :is="filtered ? Search : Folders" :size="32" aria-hidden="true" />
             <h3>{{ filtered ? '没有匹配的程序' : updated ? '扫描范围内未发现程序' : '尚未建立程序索引' }}</h3>
             <button v-if="filtered" class="text-button" @click="resetFilters">清除筛选</button>
-            <p v-else>{{ updated ? '调整扫描范围后，可以再次刷新索引。' : '点击「扫描程序」收集 Windows 应用。便携程序可在「扫描范围」中添加目录。' }}</p>
+            <p v-else>{{ updated ? '调整扫描范围后，可以再次刷新索引。' : '点击「扫描程序」查找 Windows 应用和常见目录里的软件。其他便携程序可在「扫描范围」中添加目录。' }}</p>
           </div>
           <nav v-if="pages > 1" class="page-controls" aria-label="程序列表分页">
             <span>第 {{ page }} / {{ pages }} 页</span>
@@ -257,7 +332,11 @@ onBeforeUnmount(() => {
       <div class="dialog-heading"><h2 id="category-title">更改分类</h2>
         <button class="icon-button" aria-label="关闭分类编辑" :disabled="saving" @click="editing = null"><X :size="18" /></button>
       </div>
-      <p class="editing-program">{{ editing.name }}</p>
+      <div class="editing-program-row">
+        <img v-if="editing.icon" class="editing-program-icon" :src="editing.icon" alt="" width="22" height="22" draggable="false" />
+        <AppWindow v-else class="program-icon" :size="18" aria-hidden="true" />
+        <p class="editing-program">{{ editing.name }}</p>
+      </div>
       <div class="category-editor">
         <label class="field-label" for="new-category">分类名称</label>
         <input id="new-category" v-model="categoryInput" class="index-input" list="known-categories" autocomplete="off" maxlength="32" autofocus placeholder="选择已有分类，或输入新分类" :disabled="saving" @keydown.enter="confirmOnEnter($event, confirmCategory)" />

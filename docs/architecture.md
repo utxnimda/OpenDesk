@@ -134,7 +134,7 @@ App 设置只显示角色卡和「不启用宠物」，不复制宠物菜单。�
 
 `scripts/module-pack.mjs` 负责独立 Vite 构建、worker 冻结、真实冻结 worker 验证和 ZIP 打包，`module-pack-archive.py` 只封装普通文件。摘要放在外部索引，不进入包内自引用。
 
-`scripts/distribution.mjs` 统一校验公开模块白名单、测试模块排除和实际随附目录。`npm run build:modules` 为当前空随附清单生成 `dist/bundled-modules/app-manifest.json`；独立包例如 `npm run build:module -- program-index` 按其 manifest 输出 `dist/modules/program-index/0.1.3/`。App 构建写入 `dist/app-build.json`，记录源码身份与产物清单。模块 smoke 在独立数据根显式导入 fixture 后验证版本切换，不依赖任何正式业务包。
+`scripts/distribution.mjs` 统一校验公开模块白名单、测试模块排除和实际随附目录。`npm run build:modules` 为当前空随附清单生成 `dist/bundled-modules/app-manifest.json`；独立包例如 `npm run build:module -- program-index` 按其 manifest 输出 `dist/modules/program-index/<版本>/`。App 构建写入 `dist/app-build.json`，记录源码身份与产物清单。模块 smoke 在独立数据根显式导入 fixture 后验证版本切换，不依赖任何正式业务包。
 
 `npm run test:architecture` 检查 `apps/` 以及公开分发清单中外部插件的 `integrations/opendesk`，因此不会扫描未登记的本机插件目录。模块包装前端遵守宿主的静态导入、Tauri 适配器和全局注册边界；作品管理器原应用内部的兼容 DOM/全局接口仍由插件自己的回归约束，不被误当作 OpenDesk 公共 API。CI 另以独立 Windows job 编译并测试 Rust 宿主，以及使用作品管理器锁定环境运行其完整 Python/JavaScript 与适配器回归。
 

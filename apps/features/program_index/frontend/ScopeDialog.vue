@@ -37,11 +37,11 @@ function save() {
       <button type="button" class="icon-button" aria-label="关闭扫描范围" :disabled="saving" @click="emit('close')"><X :size="18" /></button>
     </div>
     <section class="scope-defaults">
-      <h3>Windows 程序入口</h3>
-      <p>每次扫描都会读取开始菜单、桌面快捷方式、Windows 注册应用和 App Paths。</p>
+      <h3>默认扫描范围</h3>
+      <p>扫描开始菜单、桌面快捷方式、Windows 注册应用和 App Paths，并在系统安装目录、各固定磁盘上常见的便携软件目录中查找程序。</p>
     </section>
     <label class="field-label" for="root-path">额外扫描目录</label>
-    <p class="field-hint">递归查找本地目录中的 EXE 和 COM 程序，也可输入移动磁盘路径。加入整个磁盘可能需要较长时间。</p>
+    <p class="field-hint">递归查找 EXE 和 COM 程序，跳过识别到的项目、依赖、构建缓存和重解析点。也可输入移动磁盘路径；扫描整个磁盘可能较慢。</p>
     <div class="root-input">
       <input id="root-path" v-model="path" class="index-input" placeholder="例如 D:\Tools" :disabled="saving" autocomplete="off" spellcheck="false" autofocus @keydown.enter="confirmOnEnter($event, addInput)" />
       <button type="button" class="button button-secondary" :disabled="saving || !path.trim()" @click="addInput"><FolderPlus :size="15" />添加</button>

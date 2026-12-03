@@ -13,16 +13,38 @@ from pathlib import Path
 from opendesk_worker.protocol import ProtocolError
 from opendesk_worker.registry import MethodRegistry, MethodResult
 
-from . import discovery
+from . import discovery, launcher
 from .catalog import Catalog
 
 
-_SOURCES = {"start-menu", "desktop", "registered-app", "app-path", "directory"}
+_SOURCES = {"start-menu", "desktop", "registered-app", "app-path", "directory", "install-directory", "portable-directory"}
 _ACTIVE = {"running", "cancelling"}
 
 
 def invalid(message):
     return ProtocolError("INVALID_PARAMS", message)
+
+
+def checked_id(value):
+    if not isinstance(value, str) or re.fullmatch("[0-9a-f]{64}", value) is None:
+        raise invalid("程序或入口 ID 无效，请刷新列表。")
+    return value
+
+
+def page(params):
+    offset, limit = params.get("offset", 0), params.get("limit", 12)
+    if type(offset) is not int or not 0 <= offset <= 2**31 - 1 or type(limit) is not int or not 1 <= limit <= 12:
+        raise invalid("分页起点必须为非负整数，每页可返回 1 至 12 项。")
+    return offset, limit
+
+
+def list_options(params):
+    search = text(params.get("search", ""), 128)
+    category = text(params.get("category", ""), 32)
+    source = params.get("source", "")
+    if not isinstance(source, str) or (source and source not in _SOURCES):
+        raise invalid("未知的扫描来源。")
+    return search, category, source, *page(params)
 
 
 def text(value, max_length):
@@ -120,25 +142,45 @@ class ProgramIndex:
             return self.state({})
 
     def query(self, params):
-        search = text(params.get("search", ""), 128)
-        category = text(params.get("category", ""), 32)
-        source = params.get("source", "")
-        offset, limit = params.get("offset", 0), params.get("limit", 12)
-        if not isinstance(source, str) or (source and source not in _SOURCES):
-            raise invalid("未知的扫描来源。")
-        if type(offset) is not int or not 0 <= offset <= 2**31 - 1 or type(limit) is not int or not 1 <= limit <= 12:
-            raise invalid("分页起点必须为非负整数，每页可返回 1 至 12 个程序。")
-        return self.catalog.query(search, category, source, offset, limit)
+        return self.catalog.query(*list_options(params))
+
+    def families(self, params):
+        return self.catalog.families(*list_options(params))
+
+    def installations(self, params):
+        return self.catalog.installations(checked_id(params["id"]), *list_options(params))
+
+    def entries(self, params):
+        return self.catalog.entries(checked_id(params["id"]), *page(params))
+
+    def launch(self, params):
+        record = self.catalog.launch_record(checked_id(params["id"]), checked_id(params["entryId"]))
+        try:
+            launcher.launch_entry(record)
+        except (ValueError, RuntimeError) as exc:
+            raise ProtocolError("LAUNCH_FAILED", str(exc)) from None
+        return {"status": "requested"}
 
     def categorize(self, params):
-        entry_id, category = params["id"], params["category"]
-        if not isinstance(entry_id, str) or re.fullmatch("[0-9a-f]{64}", entry_id) is None:
-            raise invalid("程序 ID 无效，请刷新列表。")
+        entry_id, category = checked_id(params["id"]), params["category"]
         if category is not None:
             category = text(category, 32)
             if not category:
                 raise invalid("类别名称不能为空。")
         return self.catalog.categorize(entry_id, category)
+
+    def icons(self, params):
+        ids = params["ids"]
+        if not isinstance(ids, list) or not 1 <= len(ids) <= 12:
+            raise invalid("每次可读取 1 至 12 个程序的图标。")
+        unique_ids = []
+        seen = set()
+        for entry_id in ids:
+            checked_id(entry_id)
+            if entry_id not in seen:
+                seen.add(entry_id)
+                unique_ids.append(entry_id)
+        return {"icons": self.catalog.resolve_icons(unique_ids)}
 
     def close(self):
         with self.lock:
@@ -154,7 +196,12 @@ _METHODS = {
     "programs.cancel": (ProgramIndex.cancel, (), ()),
     "programs.roots": (ProgramIndex.roots, ("roots",), ()),
     "programs.query": (ProgramIndex.query, (), ("search", "category", "source", "offset", "limit")),
+    "programs.families": (ProgramIndex.families, (), ("search", "category", "source", "offset", "limit")),
+    "programs.installations": (ProgramIndex.installations, ("id",), ("search", "category", "source", "offset", "limit")),
+    "programs.entries": (ProgramIndex.entries, ("id",), ("offset", "limit")),
+    "programs.launch": (ProgramIndex.launch, ("id", "entryId"), ()),
     "programs.categorize": (ProgramIndex.categorize, ("id", "category"), ()),
+    "programs.icons": (ProgramIndex.icons, ("ids",), ()),
 }
 
 

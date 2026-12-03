@@ -55,6 +55,6 @@ npm run build:module -- program-index
 npm run release:stage -- module program-index
 ```
 
-当前 manifest 下，前者输出 `dist/modules/program-index/0.1.3/`，后者输出 `dist/releases/modules/program-index/0.1.3/`。暂存要求已提交的干净源码、本仓库来源、当前开发历史内的提交、匹配 manifest 与摘要，并拒绝已有发布版本目录。它不执行提交、打标签或上传；发布时使用 `modules/program-index/v0.1.3` 并维护 [下载索引](downloads.md)。
+前者输出 `dist/modules/program-index/<版本>/`，后者输出 `dist/releases/modules/program-index/<版本>/`，版本取自模块 manifest。暂存要求已提交的干净源码、本仓库来源、当前开发历史内的提交、匹配 manifest 与摘要，并拒绝已有发布版本目录。它不执行提交、打标签或上传；发布时使用 `modules/program-index/v<版本>` 并维护 [下载索引](downloads.md)。
 
 当前 App 构建不随附业务页签。测试台 baseline 与四个变体由 `npm run build:module-fixtures` 单独生成，在独立 smoke 根预置 baseline 后验证，全部留在本地；常规 App 升级不卸载或覆盖用户导入的包与数据。发布附件只能来自审核后的正式暂存目录，不能包含 fixture、imports/installed、缓存或私有数据。

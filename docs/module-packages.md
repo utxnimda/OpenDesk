@@ -123,7 +123,7 @@ npm run build:module-fixtures
 | 命令 | 输出 | 范围 |
 |---|---|---|
 | `build:modules` | `dist/bundled-modules/app-manifest.json` | 当前生成空随附清单 |
-| `build:module -- program-index` | `dist/modules/program-index/0.1.3/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户导入、选择并启用 |
+| `build:module -- program-index` | `dist/modules/program-index/<版本>/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户导入、选择并启用 |
 | `build:module -- deepseek-harness` | `dist/modules/deepseek-harness/0.5.2/` 下的包、manifest 与 SHA256SUMS | 独立分发，复用既有 Web App 契约 |
 | `build:module -- virtual-partner` | `dist/modules/virtual-partner/0.9.1/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户在功能管理中导入、选择并启用 |
 | `build:module-fixtures` | `dist/module-fixtures/fixtures.json`、测试台 baseline 及四个变体 | 仅本机开发验证，不进入 App 或独立 Release |
