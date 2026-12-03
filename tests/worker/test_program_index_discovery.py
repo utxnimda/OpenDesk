@@ -16,7 +16,9 @@ class ProgramDiscoveryTests(unittest.TestCase):
         # synthetic disk a boundary so only the fixture's own project markers apply.
         disk = self.enterContext(tempfile.TemporaryDirectory())
         boundary = Path(disk).resolve()
-        self.enterContext(patch.object(tempfile, "tempdir", disk))
+        # Child fixtures use the same canonical spelling as the index, including
+        # when Windows supplies an 8.3 alias for the runner profile in TEMP.
+        self.enterContext(patch.object(tempfile, "tempdir", str(boundary)))
         reason = discovery.ScanScope.reason
         def fixture_reason(scope, directory, names=None):
             if directory == boundary or directory in boundary.parents:
