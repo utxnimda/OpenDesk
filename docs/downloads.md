@@ -43,9 +43,12 @@ App 与正式页签分别按版本发布。2026-11-03 已公开 [OpenDesk 0.20.1
 
 | 版本 | 独立下载 | 契约 |
 |---|---|---|
+| [0.4.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules/program-index/v0.4.2) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules/program-index/v0.4.2/program-index-0.4.2.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules/program-index/v0.4.2/SHA256SUMS.txt) | Windows x64、hostApi 1、dataSchema 1 |
 | [0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3) | [页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fprogram-index%2Fv0.1.3/program-index-0.1.3.ndpkg) · [校验清单](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fprogram-index%2Fv0.1.3/SHA256SUMS.txt) | Windows x64、hostApi 1、dataSchema 1 |
 
-扫描本机 Windows 应用，也可指定目录查找便携程序。支持按名称、路径、来源和分类检索，并保留手动分类。包 SHA-256 为 `44ba4a447e896226e0d7638e2908be47f32cd2f05ee00e85b19b04c61eeef668`。
+在「功能管理」导入页签包，选择「使用此版本」并启用，再打开程序索引刷新。0.4.2 支持网格、紧凑列表和分栏，可在同一面板选择安装版本及启动入口。可添加便携程序目录或固定磁盘，扫描会跳过可识别的源码工程。支持按版本、名称、路径、来源和分类检索，并保留手动分类。
+
+0.4.2 包 SHA-256 为 `9aaab855fce37f200f3d41e145b3712797bda60dcfb615f589d48d006e143455`。0.1.3 为 `44ba4a447e896226e0d7638e2908be47f32cd2f05ee00e85b19b04c61eeef668`。
 
 ### virtual-partner / 虚拟伙伴
 

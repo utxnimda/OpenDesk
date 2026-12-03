@@ -2,6 +2,13 @@
 
 # 验证记录
 
+## 2026-12-03 · 程序索引 0.4.2 正式发布
+
+- 标签 `modules/program-index/v0.4.2` 对应干净构建提交 `be328e07e1046a8b69810ffb09652ef2921f8aa3`。从公开 Release 重新下载模块包、模块清单、发布清单和 SHA256SUMS.txt，四个文件的大小和 SHA-256 均与本地一致。模块包共 10,214,257 字节，69 个条目通过完整性校验，内容为模块清单、前端和 worker。包 SHA-256 为 `9aaab855fce37f200f3d41e145b3712797bda60dcfb615f589d48d006e143455`。[正式下载](https://github.com/utxnimda/OpenDesk/releases/tag/modules/program-index/v0.4.2)
+- 本地 `npm run check` 通过。隔离 ModuleManager 导入并激活正式包，Edge 实测两个安装版本在同一面板选择。选中旧版本的快捷方式后切换网格、紧凑列表、分栏和修改分类，均保留正确入口。360 像素宽度无水平溢出，浏览器异常数为零。
+- 启动 RPC 收到选定安装和快捷方式的 ID。跨安装位置的入口、目标文件消失和同路径版本升级均触发预期错误。有效快捷方式的启动请求在隔离桌面收到 Windows 拒绝访问 `0x80070005`，外部进程启动成功尚未实测。
+- GitHub 两次运行均通过程序索引全部 40 项测试（前端 5、worker 35），包含 Windows 短路径下的两个发现用例。构建提交的主分支运行在 DeepSeek Harness 的 HTTP 测试遇到 `WinError 10053`。同一提交的标签运行通过该项，随后复现基线已有的三个 UE 启动器失败。[主分支源码检查](https://github.com/utxnimda/OpenDesk/actions/runs/47105052070/job/144248531554) · [标签源码检查](https://github.com/utxnimda/OpenDesk/actions/runs/47105051780/job/144248530879) · [此前 UE 检查](https://github.com/utxnimda/OpenDesk/actions/runs/46931301739/job/143640376951)
+
 ## 2026-12-03 · 程序索引 0.4.0 本地模块包
 
 - 在兼容的 0.3.1 SQLite 索引副本上打开 0.4.0，旧安装位置和启动入口可直接读取。刷新后识别同一软件的不同版本，关闭并重开页签后仍可读取分组。本地 `.ndpkg` 的 SHA-256 为 `a9cc21809c226575031eabd6226e983bce055051880a98745da085c9c2a67430`。
