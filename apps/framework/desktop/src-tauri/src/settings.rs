@@ -26,6 +26,7 @@ pub enum UiStyle {
     Glass,
     Mint,
     Report,
+    Expedition,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -489,6 +490,7 @@ mod tests {
             (UiStyle::Glass, "glass"),
             (UiStyle::Mint, "mint"),
             (UiStyle::Report, "report"),
+            (UiStyle::Expedition, "expedition"),
         ] {
             let settings = Settings {
                 ui_style: style,

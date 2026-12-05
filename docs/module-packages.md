@@ -61,7 +61,9 @@ test.echo严格接受 `{text:string}`，最多4096字符且不能含孤立代理
 
 外观消息保留原有 `theme` 的浅色/深色契约，并通过可选 `appearance` 字段传递 `sakura`、`ocean`、`forest`、`sand` 或 `graphite`。支持这些值的新包可同步对应配色。基础 `theme` 始终保持兼容：`graphite` 传递 `dark`，其余彩色外观传递 `light`；旧包忽略自己不认识的外观值，使用基础主题显示。旧版已支持的 `sakura` 仍按该包自己的样式呈现。这是兼容扩展，不提升 hostApi。
 
-连接消息与后续外观消息还可包含 `uiStyle`：`simple`、`codex`、`cursor`、`web`、`anime`、`glass` 或 `mint`。它独立于配色，控制支持该字段的模块公共表面样式；缺失或未知值在对应 SDK 中回退为 `simple`，旧包可以忽略该可选字段。protocol 1、hostApi 1、基础 `theme` 和既有 `nimdadesk:hello` / `nimdadesk:connect` 消息标识均保持不变，应用改名不等于更换消息标识。
+连接消息与后续外观消息还可包含 `uiStyle`。当前可选值为 `simple`、`codex`、`cursor`、`web`、`anime`、`glass`、`mint`、`report` 和 `expedition`。它独立于配色，控制支持该字段的模块公共表面样式。缺失或未知值在对应 SDK 中回退为 `simple`，旧包可以忽略该可选字段。protocol 1、hostApi 1、基础 `theme` 和既有 `nimdadesk:hello` / `nimdadesk:connect` 消息标识均保持不变，应用改名不等于更换消息标识。
+
+宿主 0.27.0 和对应 SDK 支持第九种风格 `expedition`「星图远征」。探测器插图仅用于宿主，外观消息沿用 protocol 1。已安装的旧页签按其 SDK 处理可选风格值。
 
 宿主 0.21.0 增加 `report`「数据简报」，成为第八种可选值。它采用暖灰纸面、黑色选中态、橙色强调和细线表格，建议配色为 `sand`。共享 SDK 支持该值，旧包按既有未知值策略处理。宿主不修改 iframe 内部业务 DOM，页签更新仍需明确导入与选择。
 

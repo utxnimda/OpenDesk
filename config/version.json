@@ -49,6 +49,45 @@
   ],
   "releases": [
     {
+      "version": "0.27.0",
+      "date": "2026-12-06",
+      "summary": "新增可选的游戏界面风格「星图远征」。",
+      "changes": [
+        {
+          "featureId": "core.workbench",
+          "version": "0.11.0",
+          "type": "changed",
+          "description": "从风格快捷入口或设置选择「星图远征」，在星图导航台中浏览工具。可独立搭配各款配色，建议使用石墨夜。"
+        }
+      ]
+    },
+    {
+      "version": "0.26.1",
+      "date": "2026-12-06",
+      "summary": "恢复原工作台界面，为快捷入口和功能卡片增添局部反光。",
+      "changes": [
+        {
+          "featureId": "core.workbench",
+          "version": "0.10.1",
+          "type": "fixed",
+          "description": "恢复原欢迎区、导航、快捷入口与功能模块排布，沿用各界面风格的原有文案。局部反光仅随控件交互出现，并遵循系统的减少动态效果与高对比设置。"
+        }
+      ]
+    },
+    {
+      "version": "0.26.0",
+      "date": "2026-12-06",
+      "summary": "工作台首页将可用模块整理为档案夹目录。",
+      "changes": [
+        {
+          "featureId": "core.workbench",
+          "version": "0.10.0",
+          "type": "changed",
+          "description": "模块目录显示当前选择的版本与运行状态，支持键盘打开；悬停和焦点提供局部反馈，并遵循系统减少动态效果设置。"
+        }
+      ]
+    },
+    {
       "version": "0.25.0",
       "date": "2026-12-03",
       "summary": "新增通用 AI 连接设置，供虚拟伙伴与独立 AI 工作台共用。",

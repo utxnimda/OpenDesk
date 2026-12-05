@@ -31,6 +31,34 @@
 .workspace-shortcut { display: inline-flex; align-items: center; gap: 8px; padding: 10px 13px; border: 1px solid var(--border); color: var(--muted); background: var(--surface); border-radius: 7px; font-size: 11px; }
 .workspace-shortcut:hover { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  .workspace-module-card:is(:hover, :focus-visible) .workspace-module-icon,
+  .workspace-shortcut:is(:hover, :focus-visible) {
+    position: relative;
+    isolation: isolate;
+  }
+  .workspace-module-card:is(:hover, :focus-visible) .workspace-module-icon::before,
+  .workspace-shortcut:is(:hover, :focus-visible)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 40%, color-mix(in srgb, var(--accent) 40%, transparent) 47%, rgb(255 255 255 / 75%) 51%, transparent 58%) no-repeat;
+    background-size: 300% 100%;
+    mix-blend-mode: hard-light;
+    opacity: 0;
+    animation: workspace-control-glint 460ms ease-out;
+  }
+}
+
+@keyframes workspace-control-glint {
+  0% { background-position: 100% 0; opacity: 0; }
+  20%, 65% { opacity: .85; }
+  100% { background-position: 0 0; opacity: 0; }
+}
+
 /* Style picker: thumbnails depict real layout differences. */
 .settings-page .ui-style-panel .style-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 12px; }
 .style-option { display: flex; flex-direction: column; padding: 9px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-align: left; min-width: 0; }

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Activity, ArrowUpRight, Blocks, Grid2X2, Layers3, Monitor, Package, Plug, Plus, Settings2, Sparkles } from '@lucide/vue';
 import type { UIStyle } from '../core/host';
 import type { InstalledModule } from '../core/packages';
+import ExpeditionMap from './ExpeditionMap.vue';
 
 const props = defineProps<{
   modules: readonly Pick<InstalledModule, 'id' | 'label' | 'selectedVersion'>[];
@@ -75,6 +76,13 @@ const copyByStyle: Record<UIStyle, {
     description: '查看已启用的功能和版本，打开需要的工具。',
     moduleTitle: '功能目录',
   },
+  expedition: {
+    eyebrow: 'OPENDESK / FLIGHT DECK',
+    title: '星图远征',
+    subtitle: '',
+    description: '打开已启用的工具，或管理你的本地功能包。',
+    moduleTitle: '可用功能',
+  },
 };
 const copy = computed(() => copyByStyle[props.uiStyle]);
 const shortcuts = [
@@ -90,14 +98,15 @@ const shortcuts = [
     <section class="welcome-panel">
       <div class="welcome-content">
         <p class="eyebrow"><span class="small-line"></span> {{ copy.eyebrow }}</p>
-        <h2>{{ copy.title }}<br /><span>{{ copy.subtitle }}</span></h2>
+        <h2>{{ copy.title }}<template v-if="uiStyle !== 'expedition'"><br /><span>{{ copy.subtitle }}</span></template></h2>
         <p v-if="uiStyle === 'simple'" class="welcome-description">从一个清晰的框架开始。<br />每个新功能，都有独立的位置和明确的边界。</p>
         <p v-else class="welcome-description">{{ copy.description }}</p>
         <button class="button button-primary" @click="$emit('navigate', 'packages')">
           管理功能 <ArrowUpRight :size="16" />
         </button>
       </div>
-      <div class="workspace-art" aria-hidden="true">
+      <ExpeditionMap v-if="uiStyle === 'expedition'" />
+      <div v-else class="workspace-art" aria-hidden="true">
         <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
         <div class="art-tile tile-back"><Layers3 :size="28" :stroke-width="1.5" /></div>
         <div class="art-tile tile-main"><Blocks :size="48" :stroke-width="1.3" /></div>

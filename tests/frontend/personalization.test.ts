@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { surfaceEffects } from '../../apps/framework/frontend/src/core/appearance-state';
 import { clonePersonalization, DEFAULT_PERSONALIZATION } from '../../apps/framework/frontend/src/core/personalization';
-import { UI_STYLE_PRESETS } from '../../apps/framework/frontend/src/core/ui-styles';
+import { UI_STYLE_PRESETS, uiStylePreset } from '../../apps/framework/frontend/src/core/ui-styles';
+import { SUPPORTED_UI_STYLES } from '../../apps/framework/module-sdk/src/index';
 
 describe('personalization behavior', () => {
   it('keeps pet drafts separate from saved preferences and shared defaults', () => {
@@ -26,6 +27,11 @@ describe('personalization behavior', () => {
     legacy.pet.mode = 'in-app';
     expect(clonePersonalization(legacy)).toEqual({ pet: legacy.pet });
     expect(Object.keys(DEFAULT_PERSONALIZATION)).toEqual(['pet']);
+  });
+
+  it('offers a settings preset for each style understood by module packages', () => {
+    expect(UI_STYLE_PRESETS.map(({ id }) => id).sort()).toEqual([...SUPPORTED_UI_STYLES].sort());
+    expect(uiStylePreset('expedition')).toMatchObject({ label: '星图远征', theme: 'graphite' });
   });
 
   it.each(UI_STYLE_PRESETS)('derives fixed, still module surfaces from the $id style', ({ id }) => {

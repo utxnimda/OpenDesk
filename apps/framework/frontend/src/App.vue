@@ -16,6 +16,7 @@ import { canDisplayCompanion, type CompanionCatalog } from './companions/contrac
 import { createPetPortraitProvider } from './companions/portraits';
 import { clonePersonalization, type Personalization } from './core/personalization';
 import { surfaceEffects } from './core/appearance-state';
+import './expedition.css';
 
 const props = defineProps<{ adapter?: HostAdapter; companions?: CompanionCatalog }>();
 const host = props.adapter ?? desktopHost;
