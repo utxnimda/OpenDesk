@@ -2,7 +2,9 @@
 
 本文包含用户授权的本地版本化页签包。实现范围与运行证据分开，具体检查结果见 README 和验证记录。
 
-2026-12-02 按用户要求停止开发并移除塔防助手与 AI 工作台。当前源码分发清单不随附业务页签，仍支持作品管理器、虚拟伙伴、DeepSeek Harness、UE 启动器和程序索引的独立包。以下已有发布记录描述历史产物，不代表当前构建包含已移除功能。
+0.24.0 移除了塔防助手和旧 AI 工作台。0.25.0 在宿主设置中增加通用 AI，AI 工作台作为独立聊天入口恢复。默认 App 随附清单仍为空。
+
+宿主设置通过 `ai.settings.get/save` 读写共享连接。Rust 在启动宿主 worker、启动或恢复受管模块 worker 时显式传入绝对的 `OPENDESK_AI_CONFIG_DIR`。框架 Python 库 `opendesk_worker.ai.SharedAI` 管理设置、凭据引用与文本传输；消费者只组装本次所需消息，分别管理对话历史。该目录是受信任本地 worker 的配置接口，进程独立不构成权限沙箱。[通用 AI 使用说明](shared-ai.md)
 
 历史发布（2026-12-02）为 [OpenDesk 0.23.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.23.0)、[DeepSeek Harness 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fdeepseek-harness%2Fv0.5.2) 与[程序索引 0.1.3](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fprogram-index%2Fv0.1.3)。当时 App 仅随附塔防 0.10.3，另两个页签独立导入。[下载索引](downloads.md)
 
@@ -46,7 +48,7 @@ flowchart TB
 
 `config/version.json` 保留宿主/core 与已有发布历史；包内 `manifest.json` 描述独立模块版本；App 索引说明本次默认随附内容；本机选择及成功激活状态说明用户实际使用版本。旧中央业务历史不能冒充当前包版本。
 
-正式分发范围由 `config/distribution.json` 的 `bundledModules` / `publicModules` 决定。当前 `bundledModules` 为空；独立公开源码保留 `nimda-workspace`（[作品管理器](media-manager.md)）、`virtual-partner`（[虚拟伙伴](virtual-partner.md)）、`deepseek-harness`（[DeepSeek Harness](deepseek-harness.md)）、`ue-launcher`（[UE 启动器](../plugins/ue-launcher/README.md)）与 `program-index`（程序索引）。塔防助手与 AI 工作台已退出源码和当前分发清单。测试台 `test-lab` 只用于本地 fixture，不进入 App 或独立 Release。运行时导入目录、已安装包和构建缓存不能决定公开清单，源码归属、构建产物和发布范围分别检查。
+正式分发范围由 `config/distribution.json` 的 `bundledModules` / `publicModules` 决定。当前 `bundledModules` 为空；可独立分发的源码包括 `ai-workbench`（[通用 AI 聊天](shared-ai.md)）、`nimda-workspace`（[作品管理器](media-manager.md)）、`virtual-partner`（[虚拟伙伴](virtual-partner.md)）、`deepseek-harness`（[DeepSeek Harness](deepseek-harness.md)）、`ue-launcher`（[UE 启动器](../plugins/ue-launcher/README.md)）与 `program-index`（程序索引）。塔防助手已退出源码和当前分发清单。测试台 `test-lab` 只用于本地 fixture，不进入 App 或独立 Release。运行时导入目录、已安装包和构建缓存不能决定公开清单，源码归属、构建产物和发布范围分别检查。
 
 模块前端由自己的 `frontend/index.html` 启动，使用相对路径资源。通过 `apps/framework/module-sdk` 的 `createModuleBridge()` 完成身份握手后访问 `bridge.host`。页面不直接导入 Tauri API，宿主核对当前包及其 manifest 业务方法。旧页面的消息不能被当作新版本结果。
 
@@ -148,6 +150,6 @@ App 设置只显示角色卡和「不启用宠物」，不复制宠物菜单。�
 
 ## 可选跨页签工具扩展
 
-宿主的可选 ModuleToolsClient 负责显式工具目录、原生授权、当前运行实例与版本身份校验，不持有 AI 会话或模型业务。通用凭据服务提供 Windows DPAPI，业务模块只保存引用。旧 API 1/2 包继续兼容。只读工具沿用 `tools.describe`，扩展调用、参数约束和分级审批见 [DSH × OpenDesk 页签操控链路](dsh-opendesk-automation-plan.md)；AI 工作台退役不删除其他模块仍使用的通用契约。
+宿主的可选 ModuleToolsClient 负责显式工具目录、原生授权、当前运行实例与版本身份校验。通用凭据服务提供 Windows DPAPI，业务模块只保存引用。旧 API 1/2 包继续兼容。当前 AI 工作台使用通用 AI 文本推理接口。使用工具扩展的其他页签通过 `tools.describe` 描述能力，扩展调用、参数约束和分级审批见 [DSH × OpenDesk 页签操控链路](dsh-opendesk-automation-plan.md)。
 
 历史 0.19.1 引入的功能页容器精简已随正式 0.19.3 交付：模块页面隐藏重复面包屑，PackageFrame 就绪后不再显示重复版本横条；加载/失败保留明确反馈，版本归功能管理展示。品牌区保留风格快捷入口，主内容面和 iframe 固定占据剩余空间，不测量业务 DOM。二次元/薄荷面板与控件的圆角分层收敛；当时共享样式由塔防 0.9.3 与 AI 0.4.4 采纳，用户旧选项及私有插件未被自动改写。

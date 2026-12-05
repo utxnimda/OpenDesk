@@ -12,6 +12,7 @@ from uuid import uuid4
 from opendesk_worker.protocol import ProtocolError
 from opendesk_worker.registry import MethodRegistry, MethodResult
 
+from . import bilibili
 from .outing_activity import OutingActivity
 from .provider import Connection, ProviderError
 from .reply_drafts import ReplyDrafts
@@ -96,6 +97,18 @@ class PartnerService:
 
     def connections(self, p):
         return self.connection.profiles()
+
+    def set_inference_mode(self, params):
+        with self.lock:
+            self._idle()
+            return self.connection.set_inference_mode(params["inferenceMode"])
+
+    def select_source(self, params):
+        with self.lock:
+            self._idle()
+            result = self.connection.select_source(params["source"])
+            self._invalidate_lookup()
+            return result
 
     def upsert_connection(self, p):
         with self.lock:
@@ -243,7 +256,11 @@ class PartnerService:
         with self.lock:
             if self.closed:
                 raise ProtocolError("PARTNER_CLOSED", "页签正在关闭。")
-            return {"id": self.outing_activity.start(params["requestId"])}
+            try:
+                bvid = bilibili.target_bvid(params["target"]) if "target" in params else None
+            except bilibili.BilibiliError as exc:
+                raise ProtocolError(exc.code, str(exc)) from None
+            return {"id": self.outing_activity.start(params["requestId"], bvid)}
 
     def configure_schedule(self, params):
         with self.lock:
@@ -262,17 +279,26 @@ class PartnerService:
                 result["schedule"] = schedule.view()
             return result
 
+    def _require_chat_connection(self):
+        config = self.connection.public()
+        if config.get("source") == "shared" and not config["ready"]:
+            raise ProtocolError("CONNECTION_REQUIRED", config.get("sourceError") or "请在 OpenDesk 设置的「通用 AI」中配置可用连接。")
+        if config.get("source") != "shared" and (not config["model"] or not config["hasKey"]):
+            raise ProtocolError("CONNECTION_REQUIRED", "请先在「连接设置」填写模型和 API Key。")
+
     def send(self, p):
         topic_id, text, request_id = p["topicId"], p["text"], p["requestId"]
+        if "outingReadId" in p and not isinstance(p["outingReadId"], str):
+            raise ProtocolError("INVALID_PARAMS", "请选择有效的外出经历。")
         with self.lock:
             if isinstance(text, str) and text.strip().startswith(("记住：", "记住:")):
+                if "outingReadId" in p:
+                    raise ProtocolError("INVALID_PARAMS", "请移除阅读引用后再使用「记住」命令。")
                 command = text.strip()
                 result = self.store.remember_turn(topic_id, text, request_id, command[3:].strip())
                 return {"id": result["id"]}
-            config = self.connection.public()
-            if not config["model"] or not config["hasKey"]:
-                raise ProtocolError("CONNECTION_REQUIRED", "请先在「连接设置」填写模型和 API Key。")
-            entry = self.store.begin_turn(topic_id, text, request_id)
+            entry = self.store.begin_turn(topic_id, text, request_id, p.get("outingReadId"),
+                                          check_connection=self._require_chat_connection)
             if not entry["created"]:
                 return {"id": entry["id"]}
             active = ActiveTurn(entry["id"], topic_id)
@@ -364,6 +390,8 @@ METHODS = {
     "partner.profile": (PartnerService.profile, ("name", "personality"), ("examples", "avatarPixels")),
     "partner.connection": (PartnerService.configure_connection, ("baseUrl", "model"), ("apiKey",)),
     "partner.connections": (PartnerService.connections, (), ()),
+    "partner.inference.set": (PartnerService.set_inference_mode, ("inferenceMode",), ()),
+    "partner.connection.source": (PartnerService.select_source, ("source",), ()),
     "partner.connection.select": (PartnerService.select_connection, ("id",), ()),
     "partner.connection.upsert": (PartnerService.upsert_connection, ("id", "create", "name", "baseUrl", "model"), ("apiKey",)),
     "partner.catalog": (PartnerService.catalog, ("id",), ()),
@@ -382,9 +410,9 @@ METHODS = {
     "partner.outing.forget": (PartnerService.forget_outing, ("id",), ()),
     "partner.outing.followup.abandon": (PartnerService.abandon_followup, ("sourceId",), ()),
     "partner.outing.interests": (PartnerService.outing_interests, ("interests",), ()),
-    "partner.outing.start": (PartnerService.outing_start, ("requestId",), ()),
+    "partner.outing.start": (PartnerService.outing_start, ("requestId",), ("target",)),
     "partner.outing.run": (PartnerService.outing_run, ("id",), ()),
-    "partner.send": (PartnerService.send, ("topicId", "text", "requestId"), ()),
+    "partner.send": (PartnerService.send, ("topicId", "text", "requestId"), ("outingReadId",)),
     "partner.run": (PartnerService.run, ("id",), ()),
     "partner.cancel": (PartnerService.cancel, ("id",), ()),
 }

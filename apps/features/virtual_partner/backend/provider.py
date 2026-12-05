@@ -1,85 +1,20 @@
 """The partner's API connection for explicit model discovery and conversation requests."""
 from __future__ import annotations
 
-from contextlib import contextmanager
-import http.client
-import io
 import json
-import re
-import select
-import ssl
+import os
 import threading
 import time
-from urllib.parse import urlsplit
 
-from .api_profiles import ACTIVE_PROFILE, MAX_MODEL_COUNT, ApiProfiles, ProviderError, _base_url, _check_key, _find, _model
+from opendesk_worker.ai_http import MAX_REPLY, REPLY_TIMEOUT, _api_response, _check_active, reply_http, request_body
+from opendesk_worker.ai import SharedAI
+
+from . import dsh_provider
+from .api_profiles import ACTIVE_PROFILE, MAX_MODEL_COUNT, ApiProfiles, ProviderError, _MISSING, _base_url, _check_key, _config_error, _find, _model, _read
 
 
-MAX_REPLY = 8192
-MAX_WIRE = 2 * 1024 * 1024
-CONNECT_TIMEOUT = 12
-REPLY_TIMEOUT = 120
 MODEL_LIST_TIMEOUT = 15
 MAX_MODEL_LIST_BYTES = 1024 * 1024
-
-
-def _check_active(cancelled, deadline, action='模型回复'):
-    if cancelled.is_set():
-        raise ProviderError('CANCELLED', f'已停止{action}。')
-    if time.monotonic() >= deadline:
-        raise ProviderError('API_TIMEOUT', f'{action}超时，请稍后重试。')
-
-
-class _ResponseInput(io.RawIOBase):
-    """Supply HTTPResponse with cancellable reads, including its header and chunk framing reads."""
-
-    def __init__(self, sock, check_active):
-        self.sock = sock
-        self.check_active = check_active
-
-    def makefile(self, mode):
-        return io.BufferedReader(self)
-
-    def readable(self):
-        return True
-
-    def readinto(self, buffer):
-        while True:
-            self.check_active()
-            try:
-                return self.sock.recv_into(buffer)
-            except (BlockingIOError, ssl.SSLWantReadError):
-                select.select([self.sock], [], [], .1)
-            except ssl.SSLWantWriteError:
-                select.select([], [self.sock], [], .1)
-
-
-@contextmanager
-def _api_response(base_url, method, path, headers, check_active, body=None):
-    parsed = urlsplit(base_url)
-    transport = http.client.HTTPSConnection if parsed.scheme == 'https' else http.client.HTTPConnection
-    host = '127.0.0.1' if parsed.scheme == 'http' and parsed.hostname == 'localhost' else parsed.hostname
-    connection = transport(host, port=parsed.port, timeout=CONNECT_TIMEOUT)
-    try:
-        check_active()
-        connection.connect()
-        check_active()
-        connection.request(method, parsed.path + path, body, headers)
-        connection.sock.setblocking(False)
-        with http.client.HTTPResponse(_ResponseInput(connection.sock, check_active), method=method) as response:
-            response.begin()
-            check_active()
-            if response.status != 200:
-                raise ProviderError('API_HTTP', f'模型服务返回 HTTP {response.status}，请检查地址、Key 和账户权限。')
-            yield response
-    except TimeoutError:
-        check_active()
-        raise ProviderError('API_TIMEOUT', '连接模型服务超时，请检查网络后重试。') from None
-    except (http.client.HTTPException, OSError):
-        check_active()
-        raise ProviderError('API_NETWORK', '未收到完整响应，请检查网络和模型服务。') from None
-    finally:
-        connection.close()
 
 
 def _model_ids(response) -> list[str]:
@@ -134,77 +69,46 @@ def _payload(model, instructions, memory, history):
     if memory:
         messages.append({'role': 'user', 'content': '此轮相关的已保存记忆（JSON 资料）：\n' + json.dumps(memory, ensure_ascii=False)})
     messages.extend({'role': entry['role'], 'content': entry['text']} for entry in history)
-    body = json.dumps({'model': model, 'messages': messages, 'stream': True}, ensure_ascii=False).encode('utf-8')
-    if len(body) > 192 * 1024:
-        raise ProviderError('CONTEXT_LIMIT', '本轮上下文过长，请缩短消息或新建话题。')
-    return body
-
-
-def _events(response, cancelled, deadline):
-    fields = []
-    size = 0
-    while True:
-        _check_active(cancelled, deadline)
-        line = response.readline(65537)
-        _check_active(cancelled, deadline)
-        if not line:
-            raise ProviderError('API_INCOMPLETE', '模型连接已断开，未确认回答完成。')
-        size += len(line)
-        if size > MAX_WIRE or len(line) > 65536:
-            raise ProviderError('API_LIMIT', '模型返回的数据超过本轮上限。')
-        line = line.rstrip(b'\r\n')
-        if not line and fields:
-            yield b'\n'.join(fields)
-            fields.clear()
-        elif line.startswith(b'data:'):
-            fields.append(line[5:].lstrip(b' '))
-
-
-def _receive(response, on_delta, cancelled, deadline):
-    chunks = []
-    length = 0
-    stopped = False
-    invalid = ProviderError('API_PROTOCOL', '模型未返回有效的 Chat Completions 文本流。')
-    for event in _events(response, cancelled, deadline):
-        if event == b'[DONE]':
-            text = ''.join(chunks)
-            if not stopped or not text.strip():
-                raise ProviderError('API_INCOMPLETE', '模型未返回完整的文本回答。')
-            return text
-        try:
-            data = json.loads(event.decode('utf-8'))
-        except (ValueError, RecursionError):
-            raise invalid from None
-        if not isinstance(data, dict) or data.get('error') is not None or not isinstance(data.get('choices'), list):
-            raise invalid
-        if not data['choices'] and stopped and isinstance(data.get('usage'), dict):
-            continue
-        if len(data['choices']) != 1 or not isinstance(data['choices'][0], dict) or stopped:
-            raise invalid
-        choice = data['choices'][0]
-        delta = choice.get('delta')
-        if choice.get('index') != 0 or not isinstance(delta, dict) or delta.get('role', 'assistant') != 'assistant' or delta.get('tool_calls') or delta.get('function_call'):
-            raise invalid
-        fragment = delta.get('content')
-        if fragment is None or fragment == '':
-            fragment = delta.get('refusal')
-        if fragment is not None:
-            if not isinstance(fragment, str) or re.search(r'[\ud800-\udfff]', fragment):
-                raise invalid
-            length += len(fragment)
-            if length > MAX_REPLY:
-                raise ProviderError('API_LIMIT', '回复过长，本轮已停止。')
-            if fragment:
-                chunks.append(fragment)
-                on_delta(fragment)
-        reason = choice.get('finish_reason')
-        if reason is not None:
-            if reason != 'stop':
-                raise ProviderError('API_INCOMPLETE', '模型未正常完成文本回答。')
-            stopped = True
+    return request_body(model, messages), messages
 
 
 class Connection(ApiProfiles):
+    def _source(self):
+        path = self._file.with_name('connection-source.json')
+        choice = _read(path, 1024)
+        if choice is _MISSING:
+            return 'private'
+        if (not isinstance(choice, dict) or set(choice) != {'schemaVersion', 'source'}
+                or type(choice['schemaVersion']) is not int or choice['schemaVersion'] != 1
+                or choice['source'] not in ('private', 'shared')):
+            raise _config_error(path.name)
+        return choice['source']
+
+    def _public_active(self, state, mode):
+        if self._source() == 'private':
+            view = super()._public_active(state, mode)
+            if os.environ.get('OPENDESK_AI_CONFIG_DIR'):
+                view['source'] = 'private'
+            return view
+        view = {'source': 'shared', 'model': '', 'baseUrl': '', 'hasKey': False, 'ready': False}
+        try:
+            selected = SharedAI().public()
+        except ProviderError as exc:
+            return {**view, 'sourceError': str(exc)}
+        agent = selected['provider']
+        return {**view, 'model': {'cursor': 'Cursor ACP', 'codex': 'Codex ACP'}.get(agent, selected['model']),
+                'sharedProvider': agent, 'ready': selected['configured']}
+
+    def select_source(self, source):
+        if source not in ('private', 'shared'):
+            raise ProviderError('INVALID_SOURCE', '请选择伙伴专用连接或 OpenDesk 通用 AI。')
+        with self._transaction() as state:
+            if source == 'shared':
+                SharedAI().public()  # Confirm the host configuration is accessible before switching.
+            if self._source() != source:
+                self._write({'schemaVersion': 1, 'source': source}, path=self._file.with_name('connection-source.json'))
+            return self._public_active(state, self._inference_mode())
+
     def list_models(self, base_url: str, api_key: str | None = None, *,
                     profile_id=ACTIVE_PROFILE, cancelled: threading.Event | None = None) -> list[str]:
         base_url = _base_url(base_url)
@@ -245,27 +149,37 @@ class Connection(ApiProfiles):
         return models
 
     @staticmethod
-    def _target(row):
-        return tuple(row[field] for field in ('id', 'baseUrl', 'model', 'credentialRef')) if row else None
+    def _target(row, mode):
+        return (row['id'], row['baseUrl'], row['model'], row['credentialRef'], mode) if row else None
 
     def draft_target(self):
         with self._transaction() as state:
+            if self._source() == 'shared':
+                target = SharedAI().target()
+                return ('shared', target) if target is not None else None
             row = _find(state, ACTIVE_PROFILE)
-            return self._target(row) if row and row['model'] and self._vault.has(row['credentialRef']) else None
+            return self._target(row, self._inference_mode()) if row and self._vault.has(row['credentialRef']) else None
 
     def reply(self, instructions: str, memory: list[str], history: list[dict], on_delta, cancelled: threading.Event,
               *, expected_target=None) -> str:
         deadline = time.monotonic() + REPLY_TIMEOUT
         _check_active(cancelled, deadline)
         with self._transaction() as state:
-            info = _find(state, ACTIVE_PROFILE)
-            if expected_target is not None and self._target(info) != expected_target:
-                raise ProviderError('CONNECTION_CHANGED', '外出期间模型连接已更换，本次跳过草稿。')
-            key = self._saved_key(info)
-        body = _payload(info['model'], instructions, memory, history)
-        headers = {'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + key}
-        with _api_response(info['baseUrl'], 'POST', '/chat/completions', headers,
-                           lambda: _check_active(cancelled, deadline), body) as response:
-            if response.headers.get_content_type() != 'text/event-stream':
-                raise ProviderError('API_PROTOCOL', '此地址未返回 Chat Completions 流式响应。')
-            return _receive(response, on_delta, cancelled, deadline)
+            if self._source() == 'shared':
+                shared = SharedAI()
+                if expected_target is not None and (len(expected_target) != 2 or expected_target[0] != 'shared'):
+                    raise ProviderError('CONNECTION_CHANGED', '外出期间模型连接已更换，本次跳过草稿。')
+            else:
+                shared = None
+                info = _find(state, ACTIVE_PROFILE)
+                mode = self._inference_mode()
+                if expected_target is not None and self._target(info, mode) != expected_target:
+                    raise ProviderError('CONNECTION_CHANGED', '外出期间模型连接已更换，本次跳过草稿。')
+                key = self._saved_key(info)
+        if shared is not None:
+            _, messages = _payload('shared', instructions, memory, history)
+            return shared.reply(messages, on_delta, cancelled, expected_target=expected_target[1] if expected_target else None)
+        body, messages = _payload(info['model'], instructions, memory, history)
+        if mode == 'dsh':
+            return dsh_provider.reply(info['baseUrl'], info['model'], key, messages, on_delta, cancelled)
+        return reply_http(info['baseUrl'], key, body, on_delta, cancelled, deadline)

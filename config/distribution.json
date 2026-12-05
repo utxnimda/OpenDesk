@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "bundledModules": [],
   "publicModules": [
+    "ai-workbench",
     "nimda-workspace",
     "virtual-partner",
     "deepseek-harness",

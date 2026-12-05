@@ -1,13 +1,19 @@
 # OpenDesk 虚拟伙伴开发手册
 
-## 当前开发入口（2026-12-02）
+## 当前开发入口（2026-12-03）
 
-虚拟伙伴的源码包版本为 0.9.1，最近公开包为 0.8.2。0.9.1 沿用本地验证包 0.9.0 的功能，并使用独立包版本记录源码提交。已有伙伴继续使用模块数据根下的 `partner.sqlite3`，由一个 worker 持有数据库。0.9.0 起保留 `hostApi: 1` 和 `dataSchema: 1`，新增放下待查问题的页签方法。
+虚拟伙伴源码包为 0.12.1。0.12.0 新增定向阅读和带见闻来源的私聊。自 0.11.0 起，伙伴可选择「跟随 OpenDesk 通用 AI」，与 AI 工作台共用宿主的 API 或 ACP 设置。0.12.1 沿用 `hostApi: 1`、`dataSchema: 1` 和原有伙伴数据库。[设置说明](shared-ai.md)
 
 - **记忆归伙伴。** `PartnerStore` 管理角色 ID、私聊、记忆修订和召回。它用同一条 SQLite 连接装配外出记录和调度。外出记录负责保存已读资料、来评和草稿，也负责忘记一条见闻时清除关联内容。切换 API 只改模型连接。[store.py](../apps/features/virtual_partner/backend/store.py) · [outings.py](../apps/features/virtual_partner/backend/outings.py)
 - **每次思考都有明确输入。** 私聊由存储选出相关记忆，再由 `reply_to_chat` 组装人格与近期对话。首次阅读走 `reflect_on_read`，有待查问题时走 `decide_followup`，手动带回来评时走 `draft_comment`。这些入口共用 `ReplyModel.reply`，各自只传本次需要的资料。[thinking.py](../apps/features/virtual_partner/backend/thinking.py) · [provider.py](../apps/features/virtual_partner/backend/provider.py)
 - **外出按真实结果留痕。** `OutingActivity` 负责一次外出的选题、读取、拟稿与停止。读到 B 站详情就先保存来源，随后模型可以拟稿或略过。拟稿失败仍能在记忆簿查到读过的条目。页签可见性和数据库中的时间、次数预算共同决定何时能开始自动外出。[outing_activity.py](../apps/features/virtual_partner/backend/outing_activity.py) · [outing_schedule.py](../apps/features/virtual_partner/backend/outing_schedule.py)
 - **worker 入口装配依赖。** `register` 在首次业务调用时建立存储和模型连接，交给 `PartnerService`。服务协调 RPC、进行中的对话和退出。记忆簿、外出和私聊共用这个实例。[service.py](../apps/features/virtual_partner/backend/service.py)
+
+### 0.12.0 的指定阅读与私聊引用
+
+`partner.outing.start` 原有的 `{requestId}` 继续用于按兴趣外出。手动传入 `{requestId, target}` 时，worker 从 BV 号或标准视频链接提取 BV 号，调用原有详情接口。已读或已忘记的视频直接跳过。链接中的查询参数、片段和用户的兴趣草稿都不参与请求。已确认的详情先入库，模型可用时再尝试拟稿。指定阅读不会把用户选的视频当成既有待查问题的跟进结果。
+
+来源选择只在当前话题的草稿中生效。输入框显示标题，发送时通过 `partner.send` 的可选参数 `outingReadId` 指定记录，worker 从本地数据库重新取出资料。该回合保留原有引用上限，回答的 `outingSources` 能定位具体记录。用户移除来源后可照常发送。新参数均可省略，旧版仍可打开同一份伙伴数据库。
 
 ### 0.9.0 的外出跟进
 
@@ -25,10 +31,17 @@
 
 从本地 0.8.3 包解出 `module-worker.exe`，通过正式 RPC 配置两个回环模拟 API。第一份 API 收到本轮相关记忆，切换第二份 API、重启 worker 并新建话题后，第二个模型也收到同一条记忆。执行遗忘后，第三次实际发出的请求已无该条原文及唯一标记。两次启动返回相同角色 ID。本次验证使用合成数据，未运行原生桌面界面或第三方模型。归档 SHA-256 为 `2f29c937bc77e3d1e9056a277ed21bf338f27e7073e75e821a280ee960959b70`。
 
-### 下一轮的顺序（待实现）
+### 0.10.0 的 DSH 文本推理
 
-1. **再接一种新的思考方式。** 自带兼容 API 的用户可继续用「伙伴设置 → 模型连接」。若接 DSH，可从官方 SDK 做一个仅推理的适配器，向它提供同一份受限上下文。先验收流式回复、取消、错误和遗忘后的新一轮，再考虑增加工具。DSH 有自己的会话日志，需明确隔离与保留策略，避免已忘记的资料通过 DSH 历史重返对话。大肥鱼可作为人格与外出体验的参考。当前伙伴尚未接入 DSH。[DSH Python SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.zh.md) · [大肥鱼](https://github.com/SAKURAfan1023/dafeiyu-bot)
-2. **逐个增加行动渠道。** 先为一个指定站点增加只读来源，再选支持授权发布的渠道做留言。每条动作要能核对来源、目标、发送状态和回执；发送超时先核对结果，避免重复留言。跨到后台活动时仍只用一个数据拥有者，并明确关页签、停用模块和退出宿主的行为。
+`partner.inference.set` 接受 `inferenceMode: "api" | "dsh"`，返回当前连接。选择保存在单独的 `model-engine.json`（schemaVersion 1），读写与 API 配置共用跨进程锁。缺少该文件时沿用 API 直连，旧版本仍可读取原有账号配置与伙伴数据库。外出开始时记录选定的连接、模型、密钥引用和推理方式，拟稿前再次核对。
+
+两种方式共用 `thinking.py` 的输入选择逻辑。DSH 适配器调用固定版本原生运行时的 `ctx.llm.stream`，一次只传入当前任务的模型消息。它用独立的 Cordis 配置启动，只装配模型推理所需组件。后续回合从伙伴的 SQLite 记录重新选择上下文。[运行时配置](virtual-partner.md#deepseek-harness-推理) · [DSH 模型服务](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/llm/llm/README.md)
+
+**0.10.0 本地验收（2026-12-03）。** 工程检查通过，含版本、架构、类型和 190 项前端测试。指定官方 Windows x64 运行时 0.2.3a3 后重跑伙伴后端，96 项全部通过。解出实际页签包的 worker，用合成存档启动两次，本机模型服务共收到七个推理请求。已核对从直连切到 DSH、重启、跨话题召回、遗忘后消除原文、流式显示和取消。来评拟稿仅发出当次公开资料和来评，未包含测试私聊标记。401 和 307 均结束为失败，重定向目标未收到请求，七次请求均未声明工具。包 SHA-256 为 `86872f54b2c1fdd45c8af689a9b6c4a41a6dca1415a7d3f4e361384c107fba9b`。本次没有使用第三方模型账户，也未执行原生桌面手动导入和交互验收。
+
+### 后续行动渠道（待实现）
+
+先为一个指定站点增加只读来源，再选支持授权发布的渠道做留言。每条动作要能核对来源、目标、发送状态和回执。发送超时先核对结果，避免重复留言。跨到后台活动时仍只用一个数据拥有者，并明确关页签、停用模块和退出宿主的行为。
 
 SQLite 已满足单机伙伴的持久记忆。需要指定其他数据库时，先确定目标库和部署方式，再在存储侧实现相同的身份、事务、去重和遗忘约束。迁移验收应在合成旧库上核对角色、来源与修订记录；模型连接可独立更换。
 

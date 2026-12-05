@@ -13,10 +13,10 @@ import PartnerOuting from './PartnerOuting.vue';
 import OutingClock from './OutingClock.vue';
 import { usePartner } from './usePartner';
 import { usePetPortraits } from './usePetPortraits';
-import type { Message } from './types';
+import type { Message, OutingSource } from './types';
 
 const props = defineProps<{ host: LimitedHost }>();
-const { state, run, active, working, loading, loadingEarlier, stale, error, draft, load, earlier, save, share, createTopic, send, cancel } = usePartner(props.host);
+const { state, run, active, working, loading, loadingEarlier, stale, error, draft, outingSource, load, earlier, save, share, createTopic, send, cancel } = usePartner(props.host);
 const dialog = ref<'book' | 'journal' | 'outing' | 'settings' | 'topic' | null>(null);
 const outingRevision = ref(0);
 const previewDefault = ref(false);
@@ -37,6 +37,7 @@ const input = ref<HTMLTextAreaElement>();
 const transcript = ref<HTMLElement>();
 let nearBottom = true;
 const locked = computed(() => working.value || loading.value || active.value || stale.value);
+const connectionReady = computed(() => state.value?.connection.ready ?? state.value?.connection.hasKey);
 const streaming = computed(() => active.value && run.value?.topicId === state.value?.currentTopicId);
 const topicTitle = computed(() => state.value?.topics.find(t => t.id === state.value?.currentTopicId)?.title ?? '当前话题');
 const suggestions = computed(() => new Map((state.value?.suggestions ?? []).map(item => [item.sourceMessageId, item])));
@@ -53,6 +54,13 @@ function showBook(message?: Message, readId?: string) {
 }
 function showJournal() { error.value = ''; dialog.value = 'journal'; }
 function showOuting() { error.value = ''; dialog.value = 'outing'; }
+function discuss(read: OutingSource) {
+  if (locked.value) return;
+  outingSource.value = read;
+  error.value = '';
+  dialog.value = null;
+  void nextTick(() => input.value?.focus());
+}
 async function decide(sourceId: string, decision: 'accept' | 'dismiss') {
   const suggestion = suggestions.value.get(sourceId);
   if (suggestion && !locked.value) await save('suggestion', {id: suggestion.id, decision});
@@ -130,9 +138,9 @@ watch(() => [state.value?.currentTopicId, state.value?.messages.at(-1)?.id, run.
       <div v-if="!state.messages.length && !streaming" class="vp-empty">
         <PartnerAvatar class="vp-large" :name="state.persona.name" :src="state.persona.avatar" :fallback="fallback" @unavailable="failedAvatar = $event" />
         <h2>和{{ state.persona.name }}聊聊</h2>
-        <p>{{ state.connection.hasKey ? '想到什么，就从那里开始。' : '先告诉伙伴一件想记住的事，或者接上模型开始聊天。' }}</p>
+        <p>{{ connectionReady ? '想到什么，就从那里开始。' : '先告诉伙伴一件想记住的事，或者接上模型开始聊天。' }}</p>
         <div class="vp-actions">
-          <button v-if="!state.connection.hasKey" type="button" class="vp-primary" @click="showSettings('connection')">设置模型连接</button>
+          <button v-if="!connectionReady" type="button" class="vp-primary" @click="showSettings('connection')">设置模型连接</button>
           <button type="button" class="vp-subtle" @click="fillMemory()"><BookmarkPlus :size="15" />记一件事</button>
         </div>
       </div>
@@ -183,9 +191,13 @@ watch(() => [state.value?.currentTopicId, state.value?.messages.at(-1)?.id, run.
     </section>
     <footer class="vp-footer">
       <PartnerForm class="vp-composer" @confirm="submit">
+        <div v-if="outingSource" class="vp-compose-source">
+          <span>聊聊《{{ outingSource.title }}》</span>
+          <button type="button" class="vp-mini" :disabled="working" @click="outingSource = undefined">移除来源</button>
+        </div>
         <textarea ref="input" v-model="draft" aria-label="给伙伴写消息" :placeholder="'给' + state.persona.name + '写消息…'" maxlength="4000" rows="2" @keydown="onKey" />
         <div class="vp-compose-actions">
-          <span class="vp-hint">{{ !state.connection.hasKey ? '“记住：……” 可在本地保存' : state.connection.model }}</span>
+          <span class="vp-hint"><template v-if="connectionReady && state.connection.source === 'shared'">通用 AI · </template><template v-else-if="connectionReady && state.connection.inferenceMode === 'dsh'">DSH · </template>{{ !connectionReady ? '“记住：……” 可在本地保存' : state.connection.model }}</span>
           <button v-if="active" class="vp-send" type="button" aria-label="停止回复" title="停止回复" :disabled="working || run?.status === 'cancelling'" @click="cancel"><Square :size="15" /></button>
           <button v-else class="vp-send" type="submit" aria-label="发送" title="发送 · Enter" :disabled="locked || !draft.trim()"><ArrowUp :size="18" /></button>
         </div>
@@ -199,10 +211,10 @@ watch(() => [state.value?.currentTopicId, state.value?.messages.at(-1)?.id, run.
       </div>
       <button v-if="dialog === 'settings' && stale" class="vp-subtle" type="button" :disabled="loading || working" @click="load()">重新读取对话状态</button>
       <MemoryBook v-if="dialog === 'book'" :host="host" :memories="state.memories" :messages="state.messages" :source="source"
-        :cited-read="citedRead" :save="save" :busy="locked" />
+        :cited-read="citedRead" :save="save" :busy="locked" @discuss="discuss" />
       <PartnerJournal v-else-if="dialog === 'journal'" :entries="state.experiences ?? []" :save="save" :share="share" :busy="locked" />
       <PartnerOuting v-else-if="dialog === 'outing'" :host="host" :revision="outingRevision" :schedule="state.outingSchedule"
-        @schedule="state.outingSchedule = $event" />
+        :chat-busy="locked" @schedule="state.outingSchedule = $event" @discuss="discuss" />
       <PartnerSettings v-else-if="dialog === 'settings'" :host="host" :persona="state.persona" :connection="state.connection" :save="save" :busy="locked" :open-at="settingsAt"
         :catalog="catalog" :fallback="fallback" :pet-error="catalogError || fallbackError" @dirty="settingsDirty = $event"
         @default-preview="previewDefault = $event" @unavailable="failedAvatar = $event" @refresh-pets="refresh" />

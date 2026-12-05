@@ -11,11 +11,12 @@ import ssl
 import threading
 import time
 
-from .provider import _ResponseInput
+from opendesk_worker.ai_http import _ResponseInput
 
 
 _HOST = 'api.bilibili.com'
 _BV = re.compile(r'BV[1-9A-HJ-NP-Za-km-z]{10}')
+_VIDEO_URL = re.compile(r'(?ai:https://www\.bilibili\.com)/video/(' + _BV.pattern + r')/?(?:\?[^#]*)?(?:#.*)?')
 _COUNT = 5
 _MAX_BYTES = 256 * 1024
 _TIMEOUT = 5
@@ -30,6 +31,19 @@ class BilibiliError(ValueError):
 
 def _invalid_metadata():
     return BilibiliError('BILIBILI_FORMAT', 'B 站返回的视频资料格式异常，请稍后重试。')
+
+
+def target_bvid(value):
+    """Extract an ID. The original URL is never stored or requested."""
+    if isinstance(value, str) and len(value) <= 2048:
+        text = value.strip(' ')
+        if _BV.fullmatch(text):
+            return text
+        if text.isprintable() and '\\' not in text and not any(c.isspace() for c in text):
+            match = _VIDEO_URL.fullmatch(text)
+            if match:
+                return match[1]
+    raise BilibiliError('INVALID_TARGET', '请填写有效的 BV 号，或 https://www.bilibili.com/video/ 开头的视频链接。')
 
 
 def _remaining(deadline):

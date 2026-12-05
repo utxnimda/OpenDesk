@@ -28,6 +28,13 @@ watch([name, personality, examples, avatarDraft], () => { feedback.value = ''; }
 const visitedConnection = ref(selected.value === 'connection');
 watch(selected, tab => { if (tab === 'connection') visitedConnection.value = true; });
 const connectionDirty = ref(false);
+async function selectSource(event: Event) {
+  const control = event.target as HTMLSelectElement;
+  const source = control.value;
+  control.value = props.connection.source ?? 'private';
+  if (props.busy || connectionDirty.value || control.value === source) return;
+  await props.save('connection.source', {source});
+}
 const emit = defineEmits<{dirty: [value: boolean]; defaultPreview: [value: boolean]; refreshPets: []; unavailable: [src: string]}>();
 const profileDirty = computed(() => name.value !== props.persona.name || personality.value !== props.persona.personality
   || JSON.stringify(examples.value) !== JSON.stringify(props.persona.examples ?? []) || decoding.value || avatarDraft.value !== undefined);
@@ -80,7 +87,19 @@ async function saveProfile() {
     </fieldset>
     <button type="submit" class="vp-primary" :disabled="busy || decoding || !name.trim() || !personality.trim() || !validExamples">保存设定</button>
   </PartnerForm>
-  <PartnerConnections v-if="visitedConnection" v-show="selected === 'connection'" :visible="selected === 'connection'"
+  <div v-if="selected === 'connection' && connection.source" class="vp-form">
+    <label>连接来源
+      <select aria-label="连接来源" :value="connection.source" :disabled="busy || connectionDirty" @change="selectSource">
+        <option value="private">伙伴专用连接</option>
+        <option value="shared">跟随 OpenDesk 通用 AI</option>
+      </select>
+    </label>
+    <p v-if="connection.source === 'shared'" class="vp-hint">
+      {{ connection.sourceError || (connection.ready ? '当前使用 ' + connection.model + '。' : '通用 AI 尚未就绪。') }}
+      在 OpenDesk「设置 → 通用 AI」选择 Cursor ACP、Codex ACP 或 API。伙伴仅发送本轮选中的人格、对话和记忆。
+    </p>
+  </div>
+  <PartnerConnections v-if="visitedConnection && connection.source !== 'shared'" v-show="selected === 'connection'" :visible="selected === 'connection'"
     :host="host" :connection="connection" :save="save" :busy="busy" @dirty="connectionDirty = $event" />
   <p v-if="selected === 'profile' && feedback" class="vp-feedback" role="status">{{ feedback }}</p>
 </template>

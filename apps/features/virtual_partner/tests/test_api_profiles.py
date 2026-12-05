@@ -103,6 +103,44 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(self.vault.has(stored['credentialRef']))
         self.assertEqual(self.reopen().list_models(self.url), ['draft-model'])
 
+    def test_inference_mode_is_global_and_independent_of_legacy_profiles(self):
+        self.add('one', 'first-key')
+        self.add('two', 'second-key')
+        old_settings, old_keys = self.current.read_bytes(), self.vault.secrets.copy()
+        target = self.conn.draft_target()
+        self.assertEqual(self.conn.set_inference_mode('dsh'), {
+            'baseUrl': self.url, 'model': 'two-model', 'hasKey': True, 'inferenceMode': 'dsh'})
+        self.assertEqual(self.current.read_bytes(), old_settings)
+        self.assertEqual(self.vault.secrets, old_keys)
+        self.assertNotEqual(self.reopen().draft_target(), target)
+        self.error('CONNECTION_CHANGED', self.conn.reply, 'persona', [], [], lambda _: None,
+                   threading.Event(), expected_target=target)
+        self.reopen().select_profile('one')
+        self.assertEqual(self.reopen().public()['inferenceMode'], 'dsh')
+        self.assertEqual(self.conn.list_models(self.url), ['first-model'])
+        self.conn.set_inference_mode('api')
+        self.assertEqual(self.reopen().public(), {'baseUrl': self.url, 'model': 'one-model', 'hasKey': True})
+
+    def test_invalid_or_unwritable_engine_file_never_changes_mode_or_credentials(self):
+        self.add('one', 'first-key')
+        self.conn.set_inference_mode('dsh')
+        mode_file = self.root / 'model-engine.json'
+        prior = mode_file.read_bytes()
+        settings, refs = self.current.read_bytes(), self.vault.secrets.copy()
+        for mode in ('ollama', None, True, [], {}):
+            self.error('INVALID_MODE', self.conn.set_inference_mode, mode)
+        with patch.object(api_profiles.os, 'replace', side_effect=OSError):
+            self.error('CONFIG_SAVE', self.conn.set_inference_mode, 'api')
+        self.assertEqual(mode_file.read_bytes(), prior)
+        for raw in (b'null', b'{', b'{"schemaVersion":2,"inferenceMode":"api"}',
+                    b'{"schemaVersion":1,"inferenceMode":"unknown"}'):
+            mode_file.write_bytes(raw)
+            self.error('CONFIG_FORMAT', self.reopen().public)
+            self.error('CONFIG_FORMAT', self.conn.set_inference_mode, 'api')
+            self.assertEqual(mode_file.read_bytes(), raw)
+        self.assertEqual(self.current.read_bytes(), settings)
+        self.assertEqual(self.vault.secrets, refs)
+
     def test_failed_migration_unrecognized_formats_and_failed_rotation_preserve_data(self):
         reference = self.legacy('first-key')
         with patch.object(api_profiles.os, 'replace', side_effect=OSError):

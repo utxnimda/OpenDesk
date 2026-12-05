@@ -7,14 +7,16 @@ import OutingReplies from './OutingReplies.vue';
 import type { OutingScheduleState } from './outingClock';
 import PartnerForm from './PartnerForm.vue';
 import { useOuting, type OutingRead } from './useOuting';
+import type { OutingSource } from './types';
 
-const props = defineProps<{host: LimitedHost; revision: number; schedule?: OutingScheduleState}>();
-defineEmits<{schedule: [value: OutingScheduleState]}>();
+const props = defineProps<{host: LimitedHost; revision: number; schedule?: OutingScheduleState; chatBusy: boolean}>();
+defineEmits<{schedule: [value: OutingScheduleState]; discuss: [source: OutingSource]}>();
 const {state, interests, latest, reads, loading, stale, locked, dirty, error, refresh, start, saveInterests, abandonFollowup} = useOuting(props.host);
 watch(() => props.revision, () => { void refresh(); });
 const presets = ['游戏', '动画', '音乐', '科技', '美食', '绘画'];
 const choices = computed(() => [...new Set([...presets, ...interests.value])]);
 const custom = ref('');
+const target = ref('');
 const notice = ref('');
 const manualId = ref('');
 const copyStatus = ref('');
@@ -73,6 +75,10 @@ function selectUrl(event: Event) { (event.currentTarget as HTMLInputElement).sel
     <button v-if="stale" type="button" class="vp-subtle" :disabled="loading" @click="refresh">重新读取外出状态</button>
     <p v-if="!state && loading" class="vp-hint" role="status">正在读取外出记录…</p>
     <template v-if="state">
+      <PartnerForm class="vp-form vp-trip" @confirm="start(target)">
+        <label>指定 B 站视频<input v-model="target" maxlength="2048" spellcheck="false" :disabled="locked" placeholder="BV 号或 https://www.bilibili.com/video/ 链接" /></label>
+        <button type="submit" class="vp-subtle" :disabled="locked || !target.trim()">阅读这条视频</button>
+      </PartnerForm>
       <section v-if="state.followup" class="vp-trip" aria-label="外出后想到的问题">
         <div class="vp-section-top"><h3>外出后想到的问题</h3><small class="vp-hint">{{ followupStatus[state.followup.status] }}</small></div>
         <p class="vp-pre">{{ state.followup.question }}</p>
@@ -116,6 +122,7 @@ function selectUrl(event: Event) { (event.currentTarget as HTMLInputElement).sel
           <li v-for="entry in reads" :key="entry.id">
             <div class="vp-hint">B 站 · {{ dateFormat.format(entry.readAt) }}</div>
             <h4>{{ entry.title }}</h4>
+            <button type="button" class="vp-mini" :disabled="chatBusy" @click="$emit('discuss', {id: entry.id, title: entry.title})">聊聊这条</button>
             <p v-if="entry.author" class="vp-hint">UP 主 · {{ entry.author }}</p>
             <p>{{ entry.reason }}</p>
             <details class="vp-memory-source"><summary>查看读到的{{ entry.description ? '标题和简介' : '标题' }}与来源</summary>

@@ -2,13 +2,14 @@
 import { onMounted, ref } from 'vue';
 import { RefreshCw, Trash2 } from '@lucide/vue';
 import { errorMessage, type LimitedHost } from '../../../framework/module-sdk/src/index';
-import type { Save } from './types';
+import type { OutingSource, Save } from './types';
 import type { OutingRead } from './useOuting';
 
 interface ReplyNote { id: string; incoming: string; draft: string; status: 'pending' | 'draft' | 'skipped' | 'failed'; note: string }
 interface Entry extends OutingRead { replyNotes: ReplyNote[] }
 interface Page { entries: Entry[]; nextBeforeId: string | null }
 const props = defineProps<{host: LimitedHost; citedRead?: string; save: Save; busy: boolean}>();
+defineEmits<{discuss: [source: OutingSource]}>();
 const entries = ref<Entry[]>([]);
 const cursor = ref<string | null>(null);
 const focusId = ref(props.citedRead);
@@ -84,6 +85,7 @@ onMounted(() => { void load(); });
           <button type="button" class="vp-subtle" :disabled="busy" @click="removing = ''">取消</button>
         </div>
         <div v-else class="vp-actions">
+          <button type="button" class="vp-subtle" :disabled="busy || loading" @click="$emit('discuss', {id: entry.id, title: entry.title})">聊聊这条</button>
           <button type="button" class="vp-mini" :disabled="busy || loading" @click="removing = entry.id; feedback = ''"><Trash2 :size="13" />忘记经历</button>
         </div>
       </li>

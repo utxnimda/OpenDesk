@@ -14,6 +14,36 @@ const pending: OutingFollowup = {
   status: 'pending', resultId: null, resultTitle: null,
 };
 
+it('reads a specified video without saving interests and retries an unacknowledged target with its original ID', async () => {
+  let latest: OutingRun | null = null;
+  let attempts = 0;
+  const worker = vi.fn((method: string, args: Record<string, unknown>) => {
+    if (method === 'partner.outing.state') return {interests: [], latest, reads: latest ? [read] : []};
+    expect(method).toBe('partner.outing.start');
+    if (++attempts === 1) throw Error('启动回执未知');
+    latest = {id: String(args.requestId), status: 'completed', message: '已读指定视频。', read};
+    return {id: latest.id};
+  });
+  const page = await mountPage(undefined, {outingWorker: worker});
+  await page.click('打开伙伴外出');
+  await page.click('绘画');
+  await page.edit(page.input('自定义兴趣'), '尚未添加');
+  await page.edit(page.input('指定 B 站视频'), ' ' + read.url + ' ');
+  await page.click('阅读这条视频');
+  expect(page.root.label).toContain('启动回执未知');
+  await page.click('阅读这条视频');
+  const starts = worker.mock.calls.filter(([method]) => method === 'partner.outing.start');
+  expect(starts).toHaveLength(2);
+  expect(starts[0][1]).toEqual({requestId: expect.any(String), target: read.url});
+  expect(starts[1]).toEqual(starts[0]);
+  expect(page.input('自定义兴趣').value).toBe('尚未添加');
+  expect(page.button('绘画').props['aria-pressed']).toBe(true);
+  expect(page.root.label).toContain('已读指定视频。');
+  await page.click('聊聊这条');
+  expect(page.root.label).toContain('聊聊《' + read.title + '》');
+  expect(page.rpc.mock.calls.some(([method]) => method === 'partner.send')).toBe(false);
+});
+
 it('shows the original question and abandons only its source, reconciling a lost reply', async () => {
   let followup = {...pending};
   let release!: () => void;

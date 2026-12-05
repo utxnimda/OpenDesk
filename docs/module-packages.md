@@ -2,7 +2,7 @@
 
 目标：App 包含宿主及分发清单明确列出的默认页签包；默认清单可以为空。用户可导入新页签/更新，不兼容时保留原包和错误，同页签多版本并存并选择。范围不包含市场、远程自动更新或安全沙箱。
 
-2026-12-02 按用户要求移除塔防助手与 AI 工作台，当前源码的 App 随附清单为空，剩余正式模块独立构建和导入。下列已发布版本仅为历史事实。
+0.24.0 移除了塔防助手和原 AI 工作台。0.25.0 恢复 AI 工作台为通用 AI 的独立聊天入口，App 随附清单仍为空。下列已发布版本仅为历史事实。
 
 **历史交付（2026-11-23）**　[OpenDesk 0.21.0](https://github.com/utxnimda/OpenDesk/releases/tag/v0.21.0) 仅随附[塔防山贼助手 0.10.1](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Ftower-assistant%2Fv0.10.1)，[AI 工作台 0.5.2](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fai-workbench%2Fv0.5.2) 独立下载导入。三个版本均从干净提交 `e3b2c821f709787e03dd2c69871db9c030578444` 构建，主分支与三个发布标签的 CI 均通过。App 的 6 个附件和两个页签各 4 个附件，共 14 个，均已从远端重新下载并核对大小与 SHA-256；随附塔防与独立包字节一致。
 
@@ -108,7 +108,7 @@ SDK 保留 0.8.0 引入的可选 `surfaceEffects` 以兼容已有包。当前宿
 
 ## 分发范围与构建
 
-`config/distribution.json` 决定正式分发范围。当前 `bundledModules` 为空；`publicModules` 保留作品管理器 `nimda-workspace`、虚拟伙伴 `virtual-partner`、DeepSeek Harness `deepseek-harness`、UE 启动器 `ue-launcher` 和程序索引 `program-index`。测试台 `test-lab` 标记为 `testFixture`，其二进制仅用于本地验证。塔防助手与 AI 工作台不再登记或构建。
+`config/distribution.json` 决定正式分发范围。当前 `bundledModules` 为空；`publicModules` 包含 AI 工作台 `ai-workbench`、作品管理器 `nimda-workspace`、虚拟伙伴 `virtual-partner`、DeepSeek Harness `deepseek-harness`、UE 启动器 `ue-launcher` 和程序索引 `program-index`。测试台 `test-lab` 标记为 `testFixture`，其二进制仅用于本地验证。塔防助手已退役。
 
 先按 README 配置 Python venv 和锁定依赖；以下命令只构建本地文件，不提交、打标签或上传：
 
@@ -117,6 +117,7 @@ npm run build:modules
 npm run build:module -- program-index
 npm run build:module -- deepseek-harness
 npm run build:module -- virtual-partner
+npm run build:module -- ai-workbench
 npm run build:module-fixtures
 ```
 
@@ -125,10 +126,11 @@ npm run build:module-fixtures
 | `build:modules` | `dist/bundled-modules/app-manifest.json` | 当前生成空随附清单 |
 | `build:module -- program-index` | `dist/modules/program-index/<版本>/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户导入、选择并启用 |
 | `build:module -- deepseek-harness` | `dist/modules/deepseek-harness/0.5.2/` 下的包、manifest 与 SHA256SUMS | 独立分发，复用既有 Web App 契约 |
-| `build:module -- virtual-partner` | `dist/modules/virtual-partner/0.9.1/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户在功能管理中导入、选择并启用 |
+| `build:module -- virtual-partner` | `dist/modules/virtual-partner/0.12.1/` 下的包、manifest 与 SHA256SUMS | 独立分发，由用户在功能管理中导入、选择并启用 |
+| `build:module -- ai-workbench` | `dist/modules/ai-workbench/0.6.1/` 下的包、manifest 与 SHA256SUMS | 使用通用 AI 的独立聊天页签 |
 | `build:module-fixtures` | `dist/module-fixtures/fixtures.json`、测试台 baseline 及四个变体 | 仅本机开发验证，不进入 App 或独立 Release |
 
-构建与便携复制检查实际目录，只允许清单中的文件，不从本机导入/已安装目录或缓存推导范围。旧目录中的额外包会被拒绝，须核对后移出或按用户明确清理范围删除，不能默默混入 App。现有版本不同摘要拒绝覆盖。常规 App 升级不卸载、覆盖或擅自切换用户此前导入的包；本次两项功能退役及数据清理是用户明确指定的一次性操作，不改变该通用契约。
+构建与便携复制检查实际目录，只允许清单中的文件，不从本机导入/已安装目录或缓存推导范围。旧目录中的额外包会被拒绝，须核对后移出或按用户明确清理范围删除，不能默默混入 App。现有版本不同摘要拒绝覆盖。常规 App 升级不卸载、覆盖或擅自切换用户此前导入的包；0.24.0 的两项功能退役及数据清理是用户明确指定的一次性操作，不改变该通用契约。
 
 通用宠物属于宿主能力，不是业务页签包。阿宝与阿沐的既有默认资源按用户 2026-10-22 的明确请求纳入当时 0.12.0 交付；该历史授权不自动覆盖后续动作；用户于 2026-10-23 另行明确授权执行当前 0.15.0 发布，包含已审阅的思考动作运行资源。原视频仍不上传，不附加未提供的第三方许可声明。模块构建不复制角色资源或私人图片，背景能力仍已移除。资源详情见 [宠物资源说明](companion-assets.md)。
 

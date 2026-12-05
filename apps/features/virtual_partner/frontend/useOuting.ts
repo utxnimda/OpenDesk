@@ -40,12 +40,12 @@ export function useOuting(host: LimitedHost) {
   });
   let ticket = 0;
   let disposed = false;
-  let pendingId: string | null = null;
+  let pending: {id: string; target?: string} | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function monitor(run: OutingRun | null, version: number) {
     latest.value = run;
-    if (run?.id === pendingId) pendingId = null;
+    if (run && run.id === pending?.id) pending = undefined;
     if (run?.status === 'running') {
       timer = setTimeout(() => { void poll(run.id, version); }, 600);
     }
@@ -93,7 +93,7 @@ export function useOuting(host: LimitedHost) {
     if (!Array.isArray(saved?.interests)) throw new Error('保存兴趣时没有收到已保存的列表。');
     interests.value = [...saved.interests];
     state.value = {...state.value!, interests: saved.interests};
-    pendingId = null;
+    if (!pending?.target) pending = undefined;
   }
 
   async function saveInterests() {
@@ -128,17 +128,19 @@ export function useOuting(host: LimitedHost) {
     } finally { changing.value = false; }
   }
 
-  async function start() {
+  async function start(target?: string) {
+    target = target?.trim();
+    if (target === '') return;
     if (locked.value) return;
     changing.value = true;
     error.value = '';
     let requestId: string | null = null;
     try {
-      if (dirty.value) await writeInterests();
+      if (!target && dirty.value) await writeInterests();
       if (disposed) return;
-      requestId = pendingId ?? createRequestId();
-      pendingId = requestId;
-      const receipt = await host.callWorker<{id: string}>('partner.outing.start', {requestId});
+      if (!pending || pending.target !== target) pending = {id: createRequestId(), target};
+      requestId = pending.id;
+      const receipt = await host.callWorker<{id: string}>('partner.outing.start', target ? {requestId, target} : {requestId});
       if (disposed) return;
       if (receipt?.id !== requestId) throw new Error('外出请求没有收到对应的任务编号。');
       await refresh();

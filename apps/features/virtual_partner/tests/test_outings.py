@@ -7,6 +7,8 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+from opendesk_worker.protocol import ProtocolError
+
 from apps.features.virtual_partner.backend import bilibili
 from apps.features.virtual_partner.backend.outing_activity import choose_video
 from apps.features.virtual_partner.backend.provider import ProviderError
@@ -48,6 +50,108 @@ class OutingTests(unittest.TestCase):
 
     def start(self, identity):
         self.assertEqual(self.service.outing_start({"requestId": identity}), {"id": identity})
+
+    def direct(self, identity, target):
+        return self.service.outing_start({"requestId": identity, "target": target})
+
+    def test_targeted_read_ignores_interest_and_keeps_pending_question(self):
+        self.seed_followup()
+        pending = self.service.store.outings.followup()
+        self.discover.reset_mock()
+        self.details.return_value = MUSIC
+        self.provider.reply.return_value = '{"draft":"可以练习一下。","followup":{"question":"钢琴有几种读谱方法？","keyword":"钢琴"}}'
+        self.direct("chosen", "https://www.bilibili.com/video/" + MUSIC["bvid"] + "/?p=2&share_source=copy#t=3")
+        result = self.result("chosen")
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["read"]["title"], MUSIC["title"])
+        self.assertEqual(result["read"]["draft"], "可以练习一下。")
+        self.assertEqual(result["read"]["url"], "https://www.bilibili.com/video/" + MUSIC["bvid"] + "/")
+        self.assertNotIn("留了一个", result["message"])
+        self.assertEqual(self.service.store.outings.followup(), pending)
+        self.discover.assert_not_called()
+        self.details.assert_called_once_with(MUSIC["bvid"])
+        context = repr(self.provider.reply.call_args.args[:3])
+        self.assertNotIn("share_source", context)
+        self.assertNotIn("私有词丙", context)
+        self.assertNotIn(pending["question"], context)
+
+    def test_target_retry_conflict_and_forgotten_deduplication_survive_restart(self):
+        self.provider.draft_target.return_value = None
+        bvid = PAPER["bvid"]
+        self.direct("read", bvid)
+        self.assertEqual(self.result("read")["status"], "completed")
+        self.service.close()
+        self.service = PartnerService(PartnerStore(self.root), self.provider)
+        url = "https://www.bilibili.com/video/" + bvid
+        self.assertEqual(self.direct("read", url), {"id": "read"})
+        self.direct("duplicate", bvid)
+        self.assertEqual(self.result("duplicate")["status"], "skipped")
+        self.service.forget_outing({"id": "read"})
+        self.direct("after-forget", url)
+        self.assertEqual(self.result("after-forget")["status"], "skipped")
+        self.assertIsNone(self.result("read")["read"])
+        for params in ({"requestId": "read"}, {"requestId": "read", "target": MUSIC["bvid"]}):
+            with self.assertRaises(StoreError) as error:
+                self.service.outing_start(params)
+            self.assertEqual(error.exception.code, "REQUEST_CONFLICT")
+        self.details.assert_called_once_with(bvid)
+        self.discover.assert_not_called()
+        self.provider.reply.assert_not_called()
+
+    def test_old_popular_request_and_failed_read_reserve_distinct_targets(self):
+        self.service.store.outings.begin("prior-popular")
+        self.service.store.outings.finish("prior-popular", "skipped", "没有候选。")
+        with self.assertRaises(StoreError) as failure:
+            self.direct("prior-popular", MUSIC["bvid"])
+        self.assertEqual(failure.exception.code, "REQUEST_CONFLICT")
+        self.details.side_effect = bilibili.BilibiliError("BILIBILI_UNAVAILABLE", "视频暂时无法读取。")
+        self.direct("offline", MUSIC["bvid"])
+        self.assertEqual(self.result("offline")["status"], "failed")
+        self.direct("offline", MUSIC["bvid"])
+        self.assertIsNone(self.result("offline")["read"])
+        self.assertEqual(self.service.outing_state({})["reads"], [])
+        self.details.assert_called_once_with(MUSIC["bvid"])
+        self.provider.reply.assert_not_called()
+
+    def test_targeted_read_replay_while_running_and_shutdown_discards_late_detail(self):
+        entered, release = Event(), Event()
+        def hold(bvid):
+            entered.set()
+            self.assertTrue(release.wait(4))
+            return PAPER
+        self.details.side_effect = hold
+        self.direct("in-flight", PAPER["bvid"])
+        try:
+            self.assertTrue(entered.wait(2))
+            self.direct("in-flight", PAPER["bvid"])
+            with self.assertRaises(StoreError) as conflict:
+                self.direct("in-flight", NEXT["bvid"])
+            self.assertEqual(conflict.exception.code, "REQUEST_CONFLICT")
+            with self.assertRaises(StoreError) as busy:
+                self.direct("other", NEXT["bvid"])
+            self.assertEqual(busy.exception.code, "OUTING_BUSY")
+            self.service.close()
+        finally:
+            release.set()
+        self.service = PartnerService(PartnerStore(self.root), self.provider)
+        self.direct("in-flight", PAPER["bvid"])
+        self.assertEqual(self.result("in-flight")["status"], "interrupted")
+        self.assertEqual(self.service.outing_state({})["reads"], [])
+        self.details.assert_called_once_with(PAPER["bvid"])
+        self.provider.reply.assert_not_called()
+
+    def test_invalid_target_never_becomes_a_popular_outing(self):
+        for target in (None, 1, "", "BV123", "https://b23.tv/abc", "http://www.bilibili.com/video/"+PAPER["bvid"],
+                       "https://www.bilibili.com@other.invalid/video/"+PAPER["bvid"],
+                       "https://www.bılibili.com/video/"+PAPER["bvid"],
+                       "https://www.bilibili.com/video/"+PAPER["bvid"]+"/other",
+                       "https://www.bilibili.com/video/../"+PAPER["bvid"]):
+            with self.subTest(target=target), self.assertRaises(ProtocolError) as failure:
+                self.direct("invalid", target)
+            self.assertEqual(failure.exception.code, "INVALID_TARGET")
+        self.assertIsNone(self.service.outing_state({})["latest"])
+        self.discover.assert_not_called()
+        self.details.assert_not_called()
 
     def seed_followup(self):
         self.service.outing_interests({"interests": ["纸船", "私有词丙"]})

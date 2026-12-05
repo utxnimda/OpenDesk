@@ -3,10 +3,11 @@ import PartnerForm from './PartnerForm.vue';
 import OutingMemories from './OutingMemories.vue';
 import { ref } from 'vue';
 import { Bookmark, Pencil, Plus, Trash2 } from '@lucide/vue';
-import type { Memory, Message, Save } from './types';
+import type { Memory, Message, OutingSource, Save } from './types';
 import type { LimitedHost } from '../../../framework/module-sdk/src/index';
 const props = defineProps<{ host: LimitedHost; memories: Memory[]; messages: Message[]; source?: Message;
   citedRead?: string; save: Save; busy: boolean }>();
+defineEmits<{discuss: [source: OutingSource]}>();
 const section = ref<'manual' | 'outings'>(props.source || props.memories.length && !props.citedRead ? 'manual' : 'outings');
 const editor = ref<string | null>(props.source ? 'new' : null);
 const text = ref(props.source?.text.slice(0, 500) ?? '');
@@ -40,7 +41,7 @@ function sourceText(memory: Memory) {
     <button type="button" :aria-pressed="section === 'manual'" @click="section = 'manual'">你教我的事</button>
     <button type="button" :aria-pressed="section === 'outings'" @click="section = 'outings'">外出经历</button>
   </div>
-  <OutingMemories v-if="section === 'outings'" :host="host" :cited-read="citedRead" :save="save" :busy="busy" />
+  <OutingMemories v-if="section === 'outings'" :host="host" :cited-read="citedRead" :save="save" :busy="busy" @discuss="$emit('discuss', $event)" />
   <template v-else>
   <div class="vp-section-top"><p class="vp-hint">换个话题，还可以聊起这些事。</p>
     <button v-if="editor === null" type="button" class="vp-subtle" :disabled="busy" @click="edit()"><Plus :size="15" />添加</button>

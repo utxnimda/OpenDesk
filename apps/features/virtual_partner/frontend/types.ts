@@ -10,12 +10,17 @@ export interface Experience extends ExperienceInput {
   id: string; evidence: 'title' | 'excerpt'; source: 'user-share'; scope: 'private'; createdAt: number; updatedAt: number;
 }
 export type RunStatus = 'running' | 'cancelling' | 'cancelled' | 'completed' | 'failed' | 'interrupted';
+export interface OutingSource {id: string; title: string}
 export interface Message {
   id: string; role: 'user' | 'assistant'; text: string; status: RunStatus; turnId: string; memoryIds: string[]; experienceIds?: string[];
-  outingSources?: {id: string; title: string}[];
+  outingSources?: OutingSource[];
 }
 export interface Run { id: string; topicId: string; status: RunStatus; text: string; error?: string | null }
-export interface Connection { baseUrl: string; model: string; hasKey: boolean }
+export type InferenceMode = 'api' | 'dsh';
+export interface Connection {
+  baseUrl: string; model: string; hasKey: boolean; inferenceMode?: InferenceMode;
+  source?: 'private' | 'shared'; sharedProvider?: 'api' | 'cursor' | 'codex'; ready?: boolean; sourceError?: string;
+}
 export interface ConnectionProfile extends Connection { id: string; name: string }
 export interface Connections { activeId: string | null; profiles: ConnectionProfile[] }
 export interface Snapshot {
@@ -24,7 +29,7 @@ export interface Snapshot {
   experiences?: Experience[]; suggestions?: Suggestion[];
   outingSchedule?: OutingScheduleState;
 }
-export type Save = (action: 'profile' | 'connection.select' | 'connection.upsert' | 'remember' | 'revise' | 'forget' | 'suggestion'
+export type Save = (action: 'profile' | 'connection.select' | 'connection.upsert' | 'connection.source' | 'inference.set' | 'remember' | 'revise' | 'forget' | 'suggestion'
   | 'experience.edit' | 'experience.remove' | 'outing.forget', values: Record<string, unknown>) => Promise<boolean>;
 export type Share = (values: ExperienceInput) => Promise<boolean>;
 export const isActive = (run?: Run | null) => !!run && (run.status === 'running' || run.status === 'cancelling');

@@ -1,6 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import { baseUrl, bubble, mountPage, settle } from './virtual-partner-page-harness';
 
+async function selectMode(page: Awaited<ReturnType<typeof mountPage>>, mode: 'api' | 'dsh') {
+  const control = page.select('伙伴推理方式');
+  expect(control.disabled).toBe(false);
+  control.value = mode;
+  control.props.onChange({target: control});
+  await settle();
+}
+
 it('saves a Chinese partner name with the settings button and restores it when the dialog reopens', async () => {
   const page = await mountPage();
   const heading = page.find(el => el.tag === 'h1');
@@ -93,6 +101,67 @@ it('keeps unsaved fields through tab changes and close, cancels locally, and ret
   expect(page.select('当前 API').value).toBe(writes[0].id);
   expect(page.input('API Key').value).toBe('');
   expect(page.root.nodes.find(el => el.props.class === 'vp-compose-actions')?.label).toContain('remote-chat');
+});
+
+it('uses the host ACP without a personal API key and restores the private profile on return', async () => {
+  const page = await mountPage();
+  await page.open();
+  async function selectSource(source: string) {
+    const control = page.select('连接来源');
+    control.value = source;
+    control.props.onChange({target: control});
+    await settle();
+  }
+  await selectSource('shared');
+  expect(page.root.label).toContain('通用 AI · Codex ACP');
+  expect(page.root.nodes.some(el => el.props['aria-label'] === '当前 API')).toBe(false);
+  await selectSource('private');
+  expect(page.select('当前 API').value).toBe('A');
+});
+
+it('switches inference for the partner while preserving the current API draft and subsequent account choices', async () => {
+  const page = await mountPage();
+  await page.open();
+  expect(page.select('伙伴推理方式').value).toBe('api');
+  await page.edit(page.input('API 名称'), '草稿名称');
+  page.rpc.mockRejectedValueOnce(new Error('没有确认切换'));
+  await selectMode(page, 'dsh');
+  expect(page.select('伙伴推理方式').value).toBe('api');
+  expect(page.root.label).toContain('没有确认切换');
+  await selectMode(page, 'dsh');
+  expect(page.input('API 名称').value).toBe('草稿名称');
+  expect(page.select('伙伴推理方式').value).toBe('dsh');
+  expect(page.rpc.mock.calls).toContainEqual(['partner.inference.set', {inferenceMode: 'dsh'}]);
+  await page.click('取消修改');
+  await page.switchTo('B');
+  expect(page.select('伙伴推理方式').value).toBe('dsh');
+  expect(page.root.nodes.find(el => el.props.class === 'vp-compose-actions')?.label).toContain('DSH · model-B');
+  await selectMode(page, 'api');
+  expect(page.select('伙伴推理方式').value).toBe('api');
+  expect(page.input('API Key').value).toBe('');
+  expect(page.rpc.mock.calls.some(([method]) => method === 'partner.connection.upsert' || method === 'partner.send')).toBe(false);
+});
+
+it('prefills a Messages endpoint for a new DSH connection and saves its manually entered model without a directory request', async () => {
+  const page = await mountPage([]);
+  await page.click('设置模型连接');
+  await selectMode(page, 'dsh');
+  await page.click('新增 API');
+  expect(page.input('API 地址').value).toBe('https://api.deepseek.com/anthropic');
+  await page.edit(page.input('API 名称'), '自有服务');
+  await page.edit(page.input('API 地址'), 'https://provider.invalid/anthropic');
+  await page.edit(page.input('API Key'), 'synthetic');
+  await page.edit(page.input('模型 ID'), 'private-model');
+  await selectMode(page, 'api');
+  await selectMode(page, 'dsh');
+  expect(page.input('API Key').value).toBe('synthetic');
+  expect(page.input('模型 ID').value).toBe('private-model');
+  await page.click('保存连接');
+  await page.click('关闭');
+  await page.open();
+  expect(page.input('API 地址').value).toBe('https://provider.invalid/anthropic');
+  expect(page.input('模型 ID').value).toBe('private-model');
+  expect(page.rpc.mock.calls.some(([method]) => method === 'partner.catalog' || method === 'partner.models')).toBe(false);
 });
 
 it('ignores late catalog results from the same URL under a different account and requires a key for another endpoint', async () => {

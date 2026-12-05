@@ -141,6 +141,7 @@ impl Drop for ShutdownAttempt<'_> {
 }
 
 pub struct ModuleManager {
+    ai_config: PathBuf,
     store: Arc<Mutex<Store>>,
     cells: Mutex<HashMap<String, Arc<Cell>>>,
     tokens: Mutex<HashMap<String, (String, String)>>,
@@ -156,8 +157,10 @@ impl ModuleManager {
         bundled_root: PathBuf,
         diagnostics: Arc<Diagnostics>,
     ) -> Result<Self, String> {
+        let ai_config = crate::worker::ai_config_dir(&data_root);
         let store = Store::new(data_root, &bundled_root)?;
         Ok(Self {
+            ai_config,
             store: Arc::new(Mutex::new(store)),
             cells: Mutex::new(HashMap::new()),
             tokens: Mutex::new(HashMap::new()),
@@ -352,7 +355,7 @@ impl ModuleManager {
             return Ok(description);
         }
         let (installed, root, data, _) = self.prepare(id, &selection.version, &selection.digest)?;
-        match Session::start(installed, root, data, self.diagnostics.clone()).await {
+        match Session::start(installed, root, data, &self.ai_config, self.diagnostics.clone()).await {
             Ok(mut session) => {
                 session.ui_revision = cell.ui_revision.load(Ordering::SeqCst);
                 self.insert_token(&session)?;
@@ -393,7 +396,7 @@ impl ModuleManager {
             }
         }
         let mut candidate =
-            match Session::start(installed.clone(), root, data, self.diagnostics.clone()).await {
+            match Session::start(installed.clone(), root, data, &self.ai_config, self.diagnostics.clone()).await {
                 Ok(mut candidate) => {
                     candidate.ui_revision = cell.ui_revision.load(Ordering::SeqCst);
                     candidate
@@ -697,7 +700,7 @@ impl ModuleManager {
                 }
             };
             let mut restored = if previous.enabled {
-                match Session::start(installed, root, data, self.diagnostics.clone()).await {
+                match Session::start(installed, root, data, &self.ai_config, self.diagnostics.clone()).await {
                     Ok(mut session) => {
                         session.ui_revision = cell.ui_revision.load(Ordering::SeqCst);
                         Some(session)

@@ -41,6 +41,7 @@ def choose_video(candidates, interests, personality):
 @dataclass
 class ActiveOuting:
     id: str
+    bvid: str | None = None
     stop: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
 
@@ -72,14 +73,14 @@ class OutingActivity:
         if self._outing_store_error:
             raise StoreError("OUTING_STORAGE", self._outing_store_error)
 
-    def start(self, identity):
+    def start(self, identity, bvid=None):
         with self.lock:
             self._check_outing_storage()
-            latest = self.outings.followup()
+            latest = self.outings.followup() if bvid is None else None
             pending = latest if latest and latest["status"] == "pending" else None
-            settings = self.outings.begin(identity)
+            settings = self.outings.begin(identity, bvid)
             if settings is not None:
-                job = ActiveOuting(identity)
+                job = ActiveOuting(identity, bvid)
                 self._active = job
                 try:
                     # Snapshot the selected API locally. A concurrent switch is detected in Connection.reply.
@@ -152,13 +153,31 @@ class OutingActivity:
             draft, followup = reflect_on_read(self.connection, target, personality, video, job.stop)
             discussion = "draft" if draft else "skipped"
             note = "已拟一条本地讨论草稿。" if draft else "读过简介后，这次没有想补充的话。"
-            if followup:
-                note += "留了一个下次想查的问题。"
         with self.lock:
             if self._active is job and not job.stop.is_set():
                 if video["description"] and target is not None and not config_error:
                     self._check_target(target)
+                if followup:
+                    current = self.outings.followup()
+                    if current and current["status"] == "pending":
+                        followup = None
+                    else:
+                        note += "留了一个下次想查的问题。"
                 self.outings.finish(job.id, "completed", note, discussion, draft, followup=followup)
+
+    def _select_video(self, job, persona, interests, target, config_error, pending):
+        if job.bvid is not None:
+            return job.bvid, "用户指定了这条视频。"
+        candidates = bilibili.discover_videos()
+        if pending:
+            return self._followup_choice(job, pending, candidates, interests, target, config_error)
+        with self.lock:
+            if self._active is not job or job.stop.is_set():
+                return None
+            choice = choose_video(self.outings.unseen(candidates), interests, persona["personality"])
+            if choice is None:
+                self.outings.finish(job.id, "skipped", "这次的热门候选里没有符合条件的新内容。")
+            return choice
 
     def _roam(self, job, persona, interests, target, config_error, pending):
         log = self.outings
@@ -167,16 +186,7 @@ class OutingActivity:
             with self.lock:
                 if self._active is not job or job.stop.is_set() or (pending and not self._can_follow(job, pending)):
                     return
-            candidates = bilibili.discover_videos()
-            if pending:
-                choice = self._followup_choice(job, pending, candidates, interests, target, config_error)
-            else:
-                with self.lock:
-                    if self._active is not job or job.stop.is_set():
-                        return
-                    choice = choose_video(log.unseen(candidates), interests, persona["personality"])
-                    if choice is None:
-                        log.finish(job.id, "skipped", "这次的热门候选里没有符合条件的新内容。")
+            choice = self._select_video(job, persona, interests, target, config_error, pending)
             if choice is None:
                 return
             bvid, reason = choice

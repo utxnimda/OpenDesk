@@ -7,6 +7,60 @@ const older = {id: 'old', bvid: 'BV1xx411c7mD', title: '纸鹤的翅膀', author
     {id: 'n1', incoming: '如何对齐翅膀？', draft: '我想试试从中心折起。', status: 'draft', note: ''}]};
 const newer = {...older, id: 'latest', title: '刚读到的曲谱', replyNotes: []};
 
+it('clears the composer citation only when that read is forgotten, keeping the unsent text', async () => {
+  let entries = [older, newer];
+  const page = await mountPage(undefined, {outingWorker: (method, args) => {
+    if (method === 'partner.outing.memories') return {entries, nextBeforeId: null};
+    expect(method).toBe('partner.outing.forget');
+    entries = entries.filter(entry => entry.id !== args.id);
+    return {forgotten: true};
+  }});
+  const question = page.find(el => el.props['aria-label'] === '给伙伴写消息');
+  await page.edit(question, '这一折有什么作用？');
+  const clickInEntry = async (title: string, button: string) => {
+    const item = page.find(el => el.tag === 'li' && el.label.includes(title));
+    item.nodes.find(el => el.tag === 'button' && el.label === button)!.click();
+    await settle();
+  };
+  await page.click('打开记忆簿');
+  await clickInEntry(older.title, '聊聊这条');
+  await page.click('打开记忆簿');
+  await clickInEntry(newer.title, '忘记经历');
+  await page.click('确认忘记经历');
+  expect(page.root.label).toContain('聊聊《' + older.title + '》');
+  await clickInEntry(older.title, '忘记经历');
+  await page.click('确认忘记经历');
+  await page.click('关闭');
+  expect(page.root.label).not.toContain(older.title);
+  expect(page.root.label).not.toContain('移除来源');
+  expect(question.value).toBe('这一折有什么作用？');
+  expect(page.rpc.mock.calls.some(([method]) => method === 'partner.send')).toBe(false);
+});
+
+it('attaches an archived read to an existing chat draft, preserves it on failure, and removes it on request', async () => {
+  const page = await mountPage(undefined, {outingWorker: () => ({entries: [older], nextBeforeId: null})});
+  const question = page.find(el => el.props['aria-label'] === '给伙伴写消息');
+  await page.edit(question, '为什么这样折？');
+  await page.click('打开记忆簿');
+  await page.click('聊聊这条');
+  expect(question.value).toBe('为什么这样折？');
+  expect(page.rpc.mock.calls.some(([method]) => method === 'partner.send')).toBe(false);
+  page.rpc.mockRejectedValueOnce(new Error('来源已被忘记'));
+  await page.click('发送');
+  const first = page.rpc.mock.calls.find(([method]) => method === 'partner.send')![1]!;
+  expect(first).toEqual({topicId: 't', text: question.value, requestId: expect.any(String), outingReadId: older.id});
+  expect(page.root.label).toContain('来源已被忘记');
+  expect(page.root.label).toContain('聊聊《' + older.title + '》');
+  expect(question.value).toBe('为什么这样折？');
+  await page.click('移除来源');
+  page.rpc.mockResolvedValueOnce({id: 'new-run'});
+  await page.click('发送');
+  const second = page.rpc.mock.calls.filter(([method]) => method === 'partner.send')[1][1]!;
+  expect(second).not.toHaveProperty('outingReadId');
+  expect(second.requestId).not.toBe(first.requestId);
+  expect(question.value).toBe('');
+});
+
 it('opens an old chat citation directly and distinguishes observed text, incoming material and local drafts', async () => {
   const worker = vi.fn((_method: string, args: Record<string, unknown>) =>
     args.readId === 'old' ? {entries: [older], nextBeforeId: null} : {entries: [newer], nextBeforeId: 'latest'});

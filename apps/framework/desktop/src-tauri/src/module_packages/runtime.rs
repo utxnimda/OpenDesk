@@ -20,6 +20,7 @@ const WAIT: Duration = Duration::from_secs(8);
 const WEB_APP_START_WAIT: Duration = Duration::from_secs(45);
 
 pub struct Session {
+    ai_config: PathBuf,
     pub installed: Installed,
     pub root: PathBuf,
     pub data: PathBuf,
@@ -64,6 +65,7 @@ impl Session {
         installed: Installed,
         root: PathBuf,
         data: PathBuf,
+        ai_config: &Path,
         diagnostics: Arc<Diagnostics>,
     ) -> Result<Self, String> {
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
@@ -74,11 +76,12 @@ impl Session {
             .ok_or("MODULE_FRONTEND_INVALID")?;
         let server = StaticServer::start(root.join("frontend"), entry)?;
         let worker = if installed.manifest.worker.is_some() {
-            Some(ModuleWorker::spawn(&installed, &root, &data, diagnostics).await?)
+            Some(ModuleWorker::spawn(&installed, &root, &data, ai_config, diagnostics).await?)
         } else {
             None
         };
         Ok(Self {
+            ai_config: ai_config.to_owned(),
             installed,
             root,
             data,
@@ -159,7 +162,7 @@ impl Session {
     pub async fn restore_worker(&mut self, diagnostics: Arc<Diagnostics>) -> Result<(), String> {
         self.check_health();
         if self.installed.manifest.worker.is_some() && self.worker.is_none() {
-            match ModuleWorker::spawn(&self.installed, &self.root, &self.data, diagnostics).await {
+            match ModuleWorker::spawn(&self.installed, &self.root, &self.data, &self.ai_config, diagnostics).await {
                 Ok(worker) => {
                     self.worker = Some(worker);
                     self.error = None;
@@ -264,6 +267,7 @@ impl ModuleWorker {
         installed: &Installed,
         root: &Path,
         data: &Path,
+        ai_config: &Path,
         diagnostics: Arc<Diagnostics>,
     ) -> Result<Self, String> {
         let entry = installed
@@ -275,6 +279,7 @@ impl ModuleWorker {
         command
             .current_dir(data)
             .env("OPENDESK_MODULE_DATA_DIR", data)
+            .env("OPENDESK_AI_CONFIG_DIR", ai_config)
             // hostApi 1 compatibility alias; shares the new data path without creating an old directory.
             .env("NIMDADESK_MODULE_DATA_DIR", data)
             .env("PYTHONDONTWRITEBYTECODE", "1")

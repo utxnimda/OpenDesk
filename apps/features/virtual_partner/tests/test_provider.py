@@ -157,6 +157,20 @@ class ProviderTests(unittest.TestCase):
         self.assertNotIn('private', str(err.exception))
         self.assertEqual([r[0] for r in self.server.received], ['/v1/chat/completions'])
 
+    def test_switching_to_dsh_reuses_exact_chat_context_and_never_retries_via_api(self):
+        self.connection.save(self.url, 'fixture-model', 'synthetic-key')
+        self.reply()
+        messages = self.server.received[0][2]['messages']
+        self.connection.set_inference_mode('dsh')
+        failure = provider.ProviderError('DSH_UNAVAILABLE', 'DSH 未安装')
+        cancel = threading.Event()
+        with patch.object(provider.dsh_provider, 'reply', side_effect=failure) as dsh:
+            with self.assertRaises(provider.ProviderError) as result:
+                self.reply(cancel)
+        self.assertIs(result.exception, failure)
+        dsh.assert_called_once_with(self.url, 'fixture-model', 'synthetic-key', messages, self.deltas.append, cancel)
+        self.assertEqual(len(self.server.received), 1)
+
     def test_missing_or_unsupported_terminal_answers_are_not_committed(self):
         self.connection.save(self.url, 'fixture-model', 'synthetic-key')
         for stream in (event('部分'), event('部分') + b'data: [DONE]\n\n', event('部分', 'length'),

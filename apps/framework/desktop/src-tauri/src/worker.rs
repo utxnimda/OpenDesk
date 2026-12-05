@@ -12,8 +12,13 @@ const MAX_REQUEST_FRAME: usize = 65_536;
 const MAX_FRAME: usize = 2 * 1024 * 1024;
 const PUBLIC_METHODS: &str = include_str!("../../../../../config/worker-methods.json");
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+pub(crate) fn ai_config_dir(data_root: &std::path::Path) -> PathBuf {
+    data_root.join("config").join("ai")
+}
+
 pub struct WorkerManager {
     process: Mutex<Option<Worker>>,
+    ai_config: PathBuf,
     diagnostics: Arc<Diagnostics>,
 }
 struct Worker {
@@ -49,8 +54,9 @@ impl std::fmt::Display for RequestError {
 }
 
 impl WorkerManager {
-    pub fn new(diagnostics: Arc<Diagnostics>) -> Self {
+    pub fn new(diagnostics: Arc<Diagnostics>, ai_config: PathBuf) -> Self {
         Self {
+            ai_config,
             process: Mutex::new(None),
             diagnostics,
         }
@@ -83,7 +89,7 @@ impl WorkerManager {
             }
         }
         if slot.is_none() {
-            let mut worker = Worker::spawn(self.diagnostics.clone()).await?;
+            let mut worker = Worker::spawn(self.diagnostics.clone(), &self.ai_config).await?;
             let hello =
                 match timeout(REQUEST_TIMEOUT, worker.request("runtime.hello", json!({}))).await {
                     Ok(Ok(value)) if value["protocolVersion"] == 1 => value,
@@ -155,7 +161,7 @@ impl WorkerManager {
 }
 
 impl Worker {
-    async fn spawn(diagnostics: Arc<Diagnostics>) -> Result<Self, String> {
+    async fn spawn(diagnostics: Arc<Diagnostics>, ai_config: &std::path::Path) -> Result<Self, String> {
         let mut command;
         if cfg!(debug_assertions) {
             let python = std::env::var_os("OPENDESK_PYTHON")
@@ -183,6 +189,7 @@ impl Worker {
             );
         }
         command
+            .env("OPENDESK_AI_CONFIG_DIR", ai_config)
             .env_remove("PYTHONPATH")
             .env_remove("PYTHONHOME")
             .stdin(Stdio::piped())

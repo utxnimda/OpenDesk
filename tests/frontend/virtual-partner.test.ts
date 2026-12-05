@@ -65,3 +65,28 @@ it('does not insert an older page from the previous topic after switching', asyn
     expect(view.model.state.value?.messages.map(message => message.id)).toEqual(['latest']);
   } finally { view.unmount(); }
 });
+
+it('clears a selected outing on topic change, but keeps its identity on a retry in the same topic', async () => {
+  const payloads: Record<string, unknown>[] = [];
+  const view = await mount(async (method, params) => {
+    if (method === 'partner.state') return snapshot(String(params.topicId || 'one'), 'latest');
+    payloads.push(params);
+    if (payloads.length === 1) throw Error('网络超时');
+    return {id: 'run'};
+  });
+  try {
+    view.model.outingSource.value = {id: 'read', title: '已读条目'};
+    view.model.draft.value = '说说这条';
+    await view.model.send();
+    await view.model.load('one');
+    await view.model.send();
+    expect(payloads[1]).toEqual(payloads[0]);
+    expect(view.model.outingSource.value).toBeUndefined();
+    view.model.outingSource.value = {id: 'another', title: '另一条'};
+    await view.model.load('two');
+    expect(view.model.outingSource.value).toBeUndefined();
+    view.model.draft.value = '说说这条';
+    await view.model.send();
+    expect(payloads[2]).not.toHaveProperty('outingReadId');
+  } finally { view.unmount(); }
+});

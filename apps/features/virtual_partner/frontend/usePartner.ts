@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { errorMessage, type LimitedHost } from '../../../framework/module-sdk/src/index';
-import { isActive, type ExperienceInput, type Persona, type Run, type Save, type Share, type Snapshot } from './types';
+import { isActive, type Connection, type ExperienceInput, type OutingSource, type Persona, type Run, type Save, type Share, type Snapshot } from './types';
 
 export function createRequestId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -23,7 +23,8 @@ export function usePartner(host: LimitedHost) {
   let mounted = true;
   let revision = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let retry: { topicId: string; text: string; requestId: string } | undefined;
+  const outingSource = ref<OutingSource>();
+  let retry: { topicId: string; text: string; requestId: string; outingReadId?: string } | undefined;
   let shareRetry: (ExperienceInput & {requestId: string}) | undefined;
   const active = computed(() => isActive(run.value));
   const draft = computed({
@@ -66,6 +67,7 @@ export function usePartner(host: LimitedHost) {
       const snapshot = await host.callWorker<Snapshot>('partner.state', topicId ? { topicId } : {});
       if (!mounted || ticket !== revision) return false;
       state.value = snapshot;
+      if (selectedTopic.value !== snapshot.currentTopicId) outingSource.value = undefined;
       selectedTopic.value = snapshot.currentTopicId;
       stale.value = false;
       error.value = '';
@@ -111,14 +113,22 @@ export function usePartner(host: LimitedHost) {
       // The write already succeeded even if a following snapshot could not be loaded.
       return true;
     } catch (cause) {
-      // The worker may have switched the active profile before its reply was lost.
-      if (method === 'connection.select' || method === 'connection.upsert') await load();
+      // A connection or inference change may have reached disk before its reply was lost.
+      if (method === 'connection.select' || method === 'connection.upsert' || method === 'inference.set' || method === 'connection.source') await load();
       error.value = errorMessage(cause);
       return false;
     } finally { working.value = false; }
   }
 
   const save: Save = (method, values) => {
+    if (method === 'outing.forget') return change(method, values, () => {
+      if (outingSource.value?.id === values.id) outingSource.value = undefined;
+      return undefined;
+    });
+    if (method === 'inference.set' || method === 'connection.source') return change<Connection>(method, values, connection => {
+      if (state.value) state.value.connection = connection;
+      return undefined;
+    });
     if (method === 'profile') return change<Persona>(method, values, persona => {
       // The worker returns the committed profile even if refreshing the conversation subsequently fails.
       if (state.value) state.value.persona = persona;
@@ -147,11 +157,13 @@ export function usePartner(host: LimitedHost) {
     const topicId = selectedTopic.value;
     const text = draft.value.trim();
     if (!text || !topicId || active.value || working.value || loading.value || stale.value) return;
-    if (!retry || retry.topicId !== topicId || retry.text !== text) {
-      retry = { topicId, text, requestId: createRequestId() };
+    const outingReadId = outingSource.value?.id;
+    if (!retry || retry.topicId !== topicId || retry.text !== text || retry.outingReadId !== outingReadId) {
+      retry = { topicId, text, requestId: createRequestId(), ...(outingReadId && {outingReadId}) };
     }
     await change<{id: string}>('send', retry, () => {
       if (drafts.value[topicId]?.trim() === text) drafts.value[topicId] = '';
+      if (outingSource.value?.id === outingReadId) outingSource.value = undefined;
       retry = undefined;
       return topicId;
     });
@@ -162,5 +174,5 @@ export function usePartner(host: LimitedHost) {
 
   onMounted(() => { void load(); });
   onBeforeUnmount(() => { mounted = false; revision++; clearTimeout(timer); });
-  return { state, run, active, working, loading, loadingEarlier, stale, error, draft, load, earlier, save, share, createTopic, send, cancel };
+  return { state, run, active, working, loading, loadingEarlier, stale, error, draft, outingSource, load, earlier, save, share, createTopic, send, cancel };
 }

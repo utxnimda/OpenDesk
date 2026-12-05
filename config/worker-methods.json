@@ -1,4 +1,6 @@
 [
   "runtime.hello",
-  "runtime.ping"
+  "runtime.ping",
+  "ai.settings.get",
+  "ai.settings.save"
 ]

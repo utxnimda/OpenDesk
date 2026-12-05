@@ -4,6 +4,7 @@ import { Check, LoaderCircle, Monitor, Save, Sparkles } from '@lucide/vue';
 import { errorMessage, type HostAdapter, type Settings, type Theme, type UIStyle } from '../core/host';
 import { UI_STYLE_PRESETS, uiStylePreset } from '../core/ui-styles';
 import CompanionSettings from './CompanionSettings.vue';
+import GeneralAISettings from './GeneralAISettings.vue';
 import { clonePersonalization, type Personalization } from '../core/personalization';
 import type { CompanionCatalog } from '../companions/contracts';
 
@@ -15,7 +16,7 @@ let previousSettings = copySettings(props.settings);
 const saving = ref(false); const failure = ref(''); const saved = ref(false);
 const locked = computed(() => saving.value);
 const section = ref('style');
-const sections = [{ id: 'style', label: '风格与配色' }, { id: 'companion', label: '宠物陪伴' }, { id: 'window', label: '窗口行为' }];
+const sections = [{ id: 'style', label: '风格与配色' }, { id: 'companion', label: '宠物陪伴' }, { id: 'ai', label: '通用 AI' }, { id: 'window', label: '窗口行为' }];
 const dirty = computed(() => draft.value.theme !== props.settings.theme
   || draft.value.uiStyle !== props.settings.uiStyle
   || draft.value.closeToTray !== props.settings.closeToTray);
@@ -108,6 +109,7 @@ async function save() {
         </button>
       </div>
     </section>
+    <GeneralAISettings v-if="section === 'ai'" :host="host" />
     <CompanionSettings v-if="section === 'companion'" :host="host" :catalog="companions" :model-value="draft.personalization.pet" :disabled="locked || (host.available && !settingsReady)" @update:model-value="personalize({ ...draft.personalization, pet: $event })" @saved="companionSaved" />
     <section v-show="section === 'window'" class="panel"><div class="panel-heading"><h3>窗口行为</h3></div><label class="setting-row"><span><strong>关闭窗口时收起到托盘</strong><small>保留应用运行。需要结束应用时，使用托盘菜单中的「退出」。</small></span><input v-model="draft.closeToTray" class="switch" type="checkbox" :disabled="!host.available || !settingsReady || locked" @change="saved = false" /></label></section>
     <div class="settings-footer"><p v-if="!host.available" class="inline-note">风格与配色只在本次浏览器预览中生效，不会写入桌面设置。</p><p v-else-if="!settingsReady" class="inline-note">尚未成功读取本机设置。请先重试读取，再进行保存。</p><p v-else class="inline-note">未保存的外观在离开设置时恢复。设置保存在本机应用数据目录。</p></div>

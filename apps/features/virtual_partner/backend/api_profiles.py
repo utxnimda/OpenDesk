@@ -2,19 +2,16 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-import errno
 import hmac
-import ipaddress
-import json
 import os
 from pathlib import Path
 import re
-import tempfile
 import threading
-import time
-from urllib.parse import urlsplit
 from uuid import uuid4
 
+from opendesk_worker.ai_errors import AiError as ProviderError
+from opendesk_worker.ai_http import _base_url, _check_key, _model
+from opendesk_worker.ai_storage import MISSING as _MISSING, config_lock, read_json as _read, write_json
 from opendesk_worker.secrets import SecretStoreError, WindowsSecretStore
 
 
@@ -23,52 +20,6 @@ MAX_PROFILES = 16
 MAX_MODEL_COUNT = 2048
 MAX_CONFIG_BYTES = 18 * 1024 * 1024
 ACTIVE_PROFILE = object()
-_MISSING = object()
-
-class ProviderError(RuntimeError):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-def _base_url(value: str) -> str:
-    invalid = ProviderError('INVALID_ENDPOINT', '请填写 API 基础地址，例如 https://api.openai.com/v1。')
-    if not isinstance(value, str) or len(value) > 2048 or not re.fullmatch(r'[!-~]+', value) or any(c in value for c in '\\?#'):
-        raise invalid
-    try:
-        parsed = urlsplit(value)
-        host, port = parsed.hostname, parsed.port
-    except ValueError:
-        raise invalid from None
-    if not host or parsed.username is not None or parsed.scheme not in ('http', 'https') or port == 0:
-        raise invalid
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        address = None
-    if address is None and not re.fullmatch(r'[a-zA-Z0-9.-]+', host):
-        raise invalid
-    if parsed.scheme == 'http' and not (host == 'localhost' or (address and address.is_loopback)):
-        raise ProviderError('INVALID_ENDPOINT', '远程模型地址需要 HTTPS，本机回环地址可以使用 HTTP。')
-    if '%' in host or not re.fullmatch(r'[/a-zA-Z0-9._~-]*', parsed.path) or any(p in ('.', '..') for p in parsed.path.split('/')):
-        raise invalid
-    authority = f'[{host}]' if ':' in host else host
-    if port is not None and port != (443 if parsed.scheme == 'https' else 80):
-        authority += f':{port}'
-    return f'{parsed.scheme}://{authority}{parsed.path.rstrip("/")}'
-
-
-def _model(value: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r'[!-~]{1,256}', value):
-        raise ProviderError('INVALID_MODEL', '请填写服务商提供的模型 ID。')
-    return value
-
-
-def _check_key(value):
-    if value is not None and (not isinstance(value, str) or not re.fullmatch(r'[!-~]{0,8192}', value)):
-        raise ProviderError('INVALID_KEY', 'Key 格式无效，请重新输入。')
-
 
 def _profile_id(value):
     if not isinstance(value, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', value):
@@ -82,31 +33,8 @@ def _profile_name(value):
     return value.strip()
 
 
-def _config_error():
-    return ProviderError('CONFIG_FORMAT', '伙伴连接文件格式无效或版本不兼容，请检查原文件。')
-
-
-def _read(path, limit):
-    try:
-        with path.open('rb') as stream:
-            raw = stream.read(limit + 1)
-    except FileNotFoundError:
-        return _MISSING
-    except OSError:
-        raise ProviderError('CONFIG_READ', '读取伙伴连接设置失败。') from None
-
-    def unique_fields(pairs):
-        obj = dict(pairs)
-        if len(obj) != len(pairs):
-            raise ValueError
-        return obj
-
-    try:
-        if len(raw) > limit:
-            raise ValueError
-        return json.loads(raw.decode('utf-8'), object_pairs_hook=unique_fields)
-    except (ValueError, RecursionError):
-        raise _config_error() from None
+def _config_error(filename=None):
+    return ProviderError('CONFIG_FORMAT', f'伙伴连接文件格式无效或版本不兼容，请检查{filename or "原文件"}。')
 
 
 def _validate_connection(row):
@@ -167,6 +95,8 @@ class ApiProfiles:
             raise ValueError('An absolute module data directory is required.')
         directory.mkdir(parents=True, exist_ok=True)
         self._file = directory / 'connections.json'
+        # Older partners can still edit the shared API profiles and their credentials.
+        self._inference_file = directory / 'model-engine.json'
         self._vault = vault if vault is not None else WindowsSecretStore(directory / 'credentials', 'opendesk.virtual-partner')
         self._lock = threading.Lock()
         self._draft_salt = os.urandom(32)
@@ -175,25 +105,8 @@ class ApiProfiles:
     @contextmanager
     def _transaction(self):
         # The local configuration helper and the worker may run in different processes.
-        with self._lock, self._file.with_suffix('.lock').open('a+b') as guard:
-            deadline = time.monotonic() + 2
-            while True:
-                try:
-                    if os.name == 'nt':
-                        import msvcrt
-                        guard.seek(0)
-                        msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
-                    else:
-                        import fcntl
-                        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except OSError as exc:
-                    if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
-                        raise ProviderError('CONFIG_READ', '无法锁定伙伴连接设置，请检查数据目录。') from None
-                    if time.monotonic() >= deadline:
-                        raise ProviderError('CONFIG_BUSY', 'API 配置正在被其他操作使用，请重试。') from None
-                    time.sleep(.02)
-            yield self._load()  # Closing the file releases the OS lock, including on worker exit.
+        with self._lock, config_lock(self._file.with_suffix('.lock')):
+            yield self._load()
 
     def _load(self):
         state = _read(self._file, MAX_CONFIG_BYTES)
@@ -219,22 +132,14 @@ class ApiProfiles:
         self._write(state, new_ref=reference)
         return state
 
-    def _write(self, state, new_ref=None):
-        temp_path = None
+    def _write(self, state, new_ref=None, *, path=None):
+        path = self._file if path is None else path
         try:
-            with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=self._file.parent, delete=False) as stream:
-                temp_path = Path(stream.name)
-                json.dump(state, stream, ensure_ascii=False, separators=(',', ':'))
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_path, self._file)
-        except OSError:
+            write_json(path, state)
+        except ProviderError:
             if new_ref:
                 self._vault.delete(new_ref)
-            raise ProviderError('CONFIG_SAVE', '保存连接设置失败，请检查数据目录。') from None
-        finally:
-            if temp_path is not None:
-                temp_path.unlink(missing_ok=True)
+            raise
 
     def _put(self, key):
         try:
@@ -266,7 +171,32 @@ class ApiProfiles:
 
     def public(self):
         with self._transaction() as state:
-            return self._public(_find(state, ACTIVE_PROFILE))
+            return self._public_active(state, self._inference_mode())
+
+    def _inference_mode(self):
+        # Called under the same inter-process lock as the associated profile snapshot.
+        value = _read(self._inference_file, 1024)
+        if value is _MISSING:
+            return 'api'
+        if (not isinstance(value, dict) or set(value) != {'schemaVersion', 'inferenceMode'}
+                or type(value['schemaVersion']) is not int or value['schemaVersion'] != 1
+                or value['inferenceMode'] not in ('api', 'dsh')):
+            raise _config_error(self._inference_file.name)
+        return value['inferenceMode']
+
+    def _public_active(self, state, mode):
+        view = self._public(_find(state, ACTIVE_PROFILE))
+        if mode != 'api':
+            view['inferenceMode'] = mode
+        return view
+
+    def set_inference_mode(self, mode):
+        if mode not in ('api', 'dsh'):
+            raise ProviderError('INVALID_MODE', '请选择 API 直连或 DSH 推理。')
+        with self._transaction() as state:
+            if self._inference_mode() != mode:
+                self._write({'schemaVersion': 1, 'inferenceMode': mode}, path=self._inference_file)
+            return self._public_active(state, mode)
 
     def profiles(self):
         with self._transaction() as state:
@@ -298,6 +228,7 @@ class ApiProfiles:
         with self._transaction() as state:
             legacy_call = profile_id is ACTIVE_PROFILE
             if legacy_call:
+                mode = self._inference_mode()
                 profile_id = state['activeId'] or uuid4().hex
                 create = state['activeId'] is None
             row = next((item for item in state['profiles'] if item['id'] == profile_id), None)
@@ -330,7 +261,7 @@ class ApiProfiles:
                     self._vault.delete(prior)
                 except OSError:
                     raise ProviderError('KEY_CLEANUP', '配置已保存，但清理旧凭据失败，请检查凭据目录。') from None
-            return self._public(row) if legacy_call else self._profiles(state)
+            return self._public_active(state, mode) if legacy_call else self._profiles(state)
 
     def _draft_stamp(self, profile_id, base_url, api_key):
         return profile_id, base_url, hmac.digest(self._draft_salt, api_key.encode('ascii'), 'sha256')

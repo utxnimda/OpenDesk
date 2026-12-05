@@ -2,6 +2,12 @@
 
 <!-- Generated from config/version.json by scripts/version.mjs. Do not edit directly. -->
 
+## 0.25.0 — 2026-12-03
+
+新增通用 AI 连接设置，供虚拟伙伴与独立 AI 工作台共用。
+
+- **通用 AI 连接 0.1.0**（新增，`core.shared-ai`）：宿主管理 API 或本地 Cursor、Codex ACP 连接，向独立页签 worker 提供共享配置目录和受控文本推理接口。
+
 ## 0.24.0 — 2026-12-02
 
 停止开发塔防助手与 AI 工作台；默认 App 不再随附业务页签，保留其他独立模块。

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from hashlib import sha256
 from heapq import nlargest
 import re
 import sqlite3
@@ -53,9 +54,22 @@ class OutingLog:
         self.db.execute("""CREATE TRIGGER IF NOT EXISTS partner_keep_forgotten_reads BEFORE UPDATE OF bvid ON outing_runs
             WHEN EXISTS(SELECT 1 FROM partner_forgotten_reads_v1 WHERE bvid=NEW.bvid)
             BEGIN SELECT RAISE(ABORT, 'forgotten outing'); END""")
+        self._initialize_targets()
         self._interrupt_running()
         self._initialize_replies()
         self._followups.initialize()
+
+    def _initialize_targets(self):
+        # Separate from the outing_* tables whose exact set is validated by older readers.
+        table = "partner_outing_target_v1"
+        tables = {row[0] for row in self.db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'partner_outing_target_v[0-9]*'")}
+        if tables - {table}:
+            raise StoreError("DATA_SCHEMA", "指定视频请求的记录版本不兼容，原数据已保留。")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS partner_outing_target_v1 (
+            run_id TEXT PRIMARY KEY REFERENCES outing_runs(id), digest TEXT NOT NULL CHECK(length(digest)=64))""")
+        if [row[1] for row in self.db.execute("PRAGMA table_info(partner_outing_target_v1)")] != ["run_id", "digest"]:
+            raise StoreError("DATA_SCHEMA", "指定视频请求的记录结构不完整，原数据已保留。")
 
     def _initialize_replies(self):
         # Separate prefix so the 0.7 outing schema can still be opened after an upgrade.
@@ -136,21 +150,34 @@ class OutingLog:
                 raise StoreError("NOT_FOUND", "找不到这次伙伴外出。")
             return self._run(row)
 
-    def begin(self, identity):
+    def begin(self, identity, bvid=None):
+        digest = sha256(bvid.encode('ascii')).hexdigest() if bvid is not None else None
         with self.lock, self.db:
-            if self.db.execute("SELECT 1 FROM outing_runs WHERE id=?", (_key(identity),)).fetchone():
+            previous = self.db.execute("""SELECT t.digest FROM outing_runs r LEFT JOIN partner_outing_target_v1 t
+                ON t.run_id=r.id WHERE r.id=?""", (_key(identity),)).fetchone()
+            if previous:
+                if previous[0] != digest:
+                    raise StoreError("REQUEST_CONFLICT", "此请求编号已用于另一次外出。")
                 return None
             if self.db.execute("SELECT 1 FROM outing_runs WHERE status='running'").fetchone():
                 raise StoreError("OUTING_BUSY", "伙伴正在外出，请等待这次外出结束。")
-            persona = dict(self.db.execute("SELECT name,personality FROM persona WHERE singleton=1").fetchone())
             self.db.execute("INSERT INTO outing_runs(id,status) VALUES(?,'running')", (identity,))
+            if bvid is not None:
+                self.db.execute("INSERT INTO partner_outing_target_v1 VALUES(?,?)", (identity, digest))
+                if self._seen(bvid):
+                    self.db.execute("""UPDATE outing_runs SET status='skipped',message='这条视频已处理过，本次跳过。'
+                        WHERE id=?""", (identity,))
+                    return None
+            persona = dict(self.db.execute("SELECT name,personality FROM persona WHERE singleton=1").fetchone())
             return persona, self._interests()
+
+    def _seen(self, bvid):
+        return self.db.execute("""SELECT 1 FROM outing_runs WHERE bvid=? UNION ALL
+            SELECT 1 FROM partner_forgotten_reads_v1 WHERE bvid=?""", (bvid, bvid)).fetchone() is not None
 
     def unseen(self, candidates):
         with self.lock:
-            return [item for item in candidates if not self.db.execute(
-                """SELECT 1 FROM outing_runs WHERE bvid=? UNION ALL
-                   SELECT 1 FROM partner_forgotten_reads_v1 WHERE bvid=?""", (item["bvid"], item["bvid"])).fetchone()]
+            return [item for item in candidates if not self._seen(item["bvid"])]
 
     def is_remembered(self, identity):
         with self.lock:
@@ -280,12 +307,15 @@ class OutingLog:
                 has_discussion = bool(row["draft"] or notes)
                 is_source = followup is not None and row["id"] == followup["sourceId"]
                 is_result = followup is not None and row["id"] == followup["resultId"]
-                if is_source or is_result or base_score or note_score or (recent or past_discussion) and (has_discussion or not discussion):
+                is_selected = row["id"] == turn["outing_read_id"]
+                if is_selected or is_source or is_result or base_score or note_score or (recent or past_discussion) and (has_discussion or not discussion):
                     relevant = [note for weight, note in matching if weight or discussion][:2]
                     read = {**self._read(row), "replyNotes": relevant}
+                    if is_selected:
+                        read["selected"] = True
                     if is_source:
                         read["followup"] = followup
-                    priority = (is_source, is_result, base_score + note_score, bool(discussion and has_discussion))
+                    priority = (is_selected, is_source, is_result, base_score + note_score, bool(discussion and has_discussion))
                     yield priority, read
 
         selected = [entry for _, entry in nlargest(2, candidates(), key=lambda pair: pair[0])]

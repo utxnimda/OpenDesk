@@ -18,7 +18,7 @@ import PartnerOuting from '../../apps/features/virtual_partner/frontend/PartnerO
 import OutingSchedule from '../../apps/features/virtual_partner/frontend/OutingSchedule.vue';
 import OutingClock from '../../apps/features/virtual_partner/frontend/OutingClock.vue';
 import type { OutingScheduleState } from '../../apps/features/virtual_partner/frontend/outingClock';
-import type { ConnectionProfile, Persona, Snapshot } from '../../apps/features/virtual_partner/frontend/types';
+import type { ConnectionProfile, InferenceMode, Persona, Snapshot } from '../../apps/features/virtual_partner/frontend/types';
 import type { LimitedHost } from '../../apps/framework/module-sdk/src';
 
 // Node Vitest loads the SSR version of an SFC. Render its actual client template
@@ -118,12 +118,16 @@ export async function mountPage(initial: ConnectionProfile[] = [profile('A'), pr
   vi.stubGlobal('ShadowRoot', class {});
   if (options.outingSchedule) vi.stubGlobal('document', new EventTarget());
   const profiles = [...initial];
+  let inferenceMode: InferenceMode = 'api';
+  let source = 'private';
   let activeId = profiles[0]?.id ?? null;
   const catalogs: Record<string, string[] | null> = {A: ['model-A', 'only-A'], B: ['model-B', 'only-B']};
   let persona: Persona = {id: 'p', name: '小满', personality: '温和', avatar: options.avatar};
   const snapshot = () => ({
     persona: {...persona}, currentTopicId: 't', topics: [], messages: [], memories: [], run: null, outingSchedule: options.outingSchedule,
-    connection: profiles.find(p => p.id === activeId) ?? {baseUrl, hasKey: false, model: ''},
+    connection: source === 'shared' ? {source, ready: true, hasKey: false, baseUrl: '', model: 'Codex ACP'}
+      : {...(profiles.find(p => p.id === activeId) ?? {baseUrl, hasKey: false, model: ''}), source,
+        ...(inferenceMode === 'dsh' && {inferenceMode})},
     ...options.chat?.(),
   });
   const rpc = vi.fn(async (method: string, args: Record<string, unknown> = {}): Promise<unknown> => {
@@ -138,6 +142,12 @@ export async function mountPage(initial: ConnectionProfile[] = [profile('A'), pr
         return persona;
       }
       case 'partner.connections': return {activeId, profiles: profiles.map(p => ({...p}))};
+      case 'partner.connection.source':
+        source = String(args.source);
+        return snapshot().connection;
+      case 'partner.inference.set':
+        inferenceMode = args.inferenceMode as InferenceMode;
+        return snapshot().connection;
       case 'partner.catalog': return {models: catalogs[String(args.id)] ?? null};
       case 'partner.connection.select': activeId = String(args.id); return {activeId, profiles};
       case 'partner.connection.upsert': {

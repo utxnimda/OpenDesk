@@ -56,6 +56,8 @@ def _chat_context(context):
     for entry in context["outings"]:
         item = {"标题": entry["title"], "作者": entry["author"],
                 "本地阅读时间": datetime.fromtimestamp(entry["readAt"] / 1000).isoformat(timespec="minutes")}
+        if entry.get("selected"):
+            item["本轮由用户指定讨论"] = True
         if entry["description"]:
             item["实际读到的简介"] = entry["description"]
         followup = entry.get("followup")

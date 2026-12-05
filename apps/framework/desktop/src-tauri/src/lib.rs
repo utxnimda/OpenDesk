@@ -831,12 +831,16 @@ async fn frontend_ready(app: tauri::AppHandle, state: State<'_, AppState>) -> Re
             state.settings.save(settings.clone())?;
             if state.settings.load()? != settings { return Err("Settings round trip failed".into()); }
             let first = state.worker.call("runtime.ping", json!({})).await?;
+            let ai = state.worker.call("ai.settings.get", json!({})).await?;
+            if !ai["configured"].is_boolean() || !ai["provider"].is_string() {
+                return Err("Shared AI settings response is invalid".into());
+            }
             let rejected = state.worker.call("runtime.ping", json!({"invalid":true})).await;
             if rejected.is_ok() || state.worker.state().await != "running" { return Err("Remote validation error did not preserve healthy worker".into()); }
             state.worker.stop().await?;
             let second = state.worker.call("runtime.ping", json!({})).await?;
             state.worker.stop().await?;
-            Ok::<Value, String>(json!({"status":"passed","frontendMounted":true,"ipc":true,"settingsRoundTrip":true,"workerFirst":first,"workerRestart":second,"workerStopped":state.worker.state().await}))
+            Ok::<Value, String>(json!({"status":"passed","frontendMounted":true,"ipc":true,"settingsRoundTrip":true,"sharedAiSettings":true,"workerFirst":first,"workerRestart":second,"workerStopped":state.worker.state().await}))
         }.await;
         let report = match &result {
             Ok(value) => value.clone(),
@@ -1379,7 +1383,7 @@ pub fn run() {
             }
             app.manage(AppState {
                 settings: SettingsStore::new(&data_root),
-                worker: WorkerManager::new(diagnostics.clone()),
+                worker: WorkerManager::new(diagnostics.clone(), worker::ai_config_dir(&data_root)),
                 modules,
                 data_root,
                 diagnostics,

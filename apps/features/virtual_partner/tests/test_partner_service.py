@@ -105,6 +105,30 @@ class PartnerServiceTests(unittest.TestCase):
         self.assertEqual(state["run"]["status"], "cancelled")
         self.assertFalse(any(m["role"] == "assistant" for m in state["messages"]))
 
+    def test_explicit_read_is_projected_once_and_retries_work_offline(self):
+        log = self.service.store.outings
+        log.begin("read-a")
+        log.record_read("read-a", {"bvid": "BV1xx411c7mD", "title": "雨水的形状",
+                                   "author": "画室", "description": "第一滴落在青石上。"}, "指定视频")
+        log.finish("read-a", "completed", "已阅读", "skipped")
+        self.provider.ready = True
+        self.provider.finish.set()
+        params = dict(self.send("你怎么看？"), outingReadId="read-a")
+        accepted = self.service.send(params)
+        self.service.active.thread.join(2)
+        self.provider.ready = False
+        self.assertEqual(self.service.send(params), accepted)
+        self.assertEqual(len(self.provider.calls), 1)
+        _, _, history = self.provider.calls[0]
+        self.assertIn("雨水的形状", history[0]["text"])
+        self.assertIn("第一滴落在青石上。", history[0]["text"])
+        self.assertEqual(history[-1]["text"], "你怎么看？")
+        self.assertEqual(self.service.state({})["messages"][-1]["outingSources"], [
+            {"id": "read-a", "title": "雨水的形状"}])
+        with self.assertRaises(ProtocolError) as error:
+            self.service.send(dict(self.send("记住：新的事实"), outingReadId="read-a"))
+        self.assertEqual(error.exception.code, "INVALID_PARAMS")
+
     def test_examples_shape_the_voice_and_shared_text_stays_reference_data(self):
         examples = [{"user": "我想出去走走", "assistant": "那就出发。喜欢哪条小路？"}]
         self.service.profile({"name": "小舟", "personality": "简短", "examples": examples})

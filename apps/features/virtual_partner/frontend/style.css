@@ -58,6 +58,10 @@ html, body, #app { height: 100%; min-height: 0; margin: 0; padding: 0; overflow:
 .vp-compose-actions,.vp-section-top { justify-content: space-between; }
 .vp-compose-actions .vp-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vp-hint { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.vp-hint code { overflow-wrap: anywhere; }
+.vp-compose-source { display: flex; align-items: center; gap: 8px; padding: 4px 2px; color: var(--muted); font-size: 12px; }
+.vp-compose-source span { overflow-wrap: anywhere; }
+.vp-compose-source button { flex: none; }
 .vp-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--surface-soft); color: var(--text); border-left: 3px solid var(--accent); padding: 8px 14px; overflow-wrap: anywhere; font-size: 13px; }
 .vp-dialog { width: min(445px,calc(100vw - 24px)); max-height: min(80vh,650px); padding: 0; border: 1px solid var(--border); border-radius: calc(var(--vp-radius) + 4px);
   background: var(--surface); color: var(--text); box-shadow: 0 10px 48px #0003; }

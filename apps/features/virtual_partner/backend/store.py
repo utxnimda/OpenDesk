@@ -101,6 +101,11 @@ class PartnerStore:
                 raise StoreError("DATA_SCHEMA", "伙伴档案或当前话题损坏。")
             self._notebook.initialize()
             self.outings.initialize()
+            # Older workers insert turns by column name and leave this optional
+            # selection NULL. The read ID is opaque; titles and text stay in the
+            # outing log and its normal forgetting/epoch invalidation path.
+            if "outing_read_id" not in {row["name"] for row in self._db.execute("PRAGMA table_info(turns)")}:
+                self._db.execute("ALTER TABLE turns ADD COLUMN outing_read_id TEXT REFERENCES outing_runs(id)")
             self.outing_schedule.initialize()
             initialize_avatar(self._db)
             self._db.execute("UPDATE turns SET status='interrupted',updated_at=? WHERE status='running'", (_now(),))
@@ -271,28 +276,34 @@ class PartnerStore:
             # Keep the transcript for reading, but never replay prior turns (including late echoes).
             self._db.execute("UPDATE persona SET epoch=epoch+1 WHERE singleton=1")
 
-    def _begin(self, topic_id, question, request_id, kind):
+    def _begin(self, topic_id, question, request_id, kind, outing_read_id=None, check_connection=None):
         topic_id = self._topic(topic_id)["id"]
         question = _checked(question, MAX_QUESTION, "消息")
         request_id = _key(request_id)
         old = self._db.execute("SELECT * FROM turns WHERE request_id=?", (request_id,)).fetchone()
+        if old and (old["topic_id"], old["question"], old["kind"], old["outing_read_id"]) != (
+                topic_id, question, kind, outing_read_id):
+            raise StoreError("REQUEST_CONFLICT", "请求编号已经用于另一条消息或阅读。")
+        if outing_read_id is not None and not self.outings.is_remembered(outing_read_id):
+            raise StoreError("NOT_FOUND", "选中的外出经历不存在或已被忘记，请重新选择。")
         if old:
-            if (old["topic_id"], old["question"], old["kind"]) != (topic_id, question, kind):
-                raise StoreError("REQUEST_CONFLICT", "请求编号已经用于另一条消息。")
             return {**self._turn_view(old), "created": False}
+        if check_connection is not None:
+            check_connection()
         if self._db.execute("SELECT 1 FROM turns WHERE status='running'").fetchone():
             raise StoreError("PARTNER_BUSY", "请等待上一条回答结束。")
         turn_id = _uid()
         stamp = _now()
         self._db.execute("""INSERT INTO turns(id,topic_id,request_id,kind,epoch,user_id,assistant_id,
-            question,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)""", (
-            turn_id, topic_id, request_id, kind, self._profile()["epoch"], _uid(), _uid(), question, "running", stamp, stamp))
+            question,status,created_at,updated_at,outing_read_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""", (
+            turn_id, topic_id, request_id, kind, self._profile()["epoch"], _uid(), _uid(), question, "running",
+            stamp, stamp, outing_read_id))
         self._db.execute("UPDATE persona SET current_topic=? WHERE singleton=1", (topic_id,))
         return {**self._turn_view(self._turn(turn_id)), "created": True}
 
-    def begin_turn(self, topic_id, text, request_id):
+    def begin_turn(self, topic_id, text, request_id, outing_read_id=None, *, check_connection=None):
         with self._lock, self._db:
-            return self._begin(topic_id, text, request_id, "chat")
+            return self._begin(topic_id, text, request_id, "chat", outing_read_id, check_connection)
 
     def remember_turn(self, topic_id, text, request_id, memory_text):
         memory_text = _checked(memory_text, MAX_MEMORY, "记忆")

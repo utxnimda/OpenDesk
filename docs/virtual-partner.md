@@ -1,18 +1,43 @@
 # 虚拟伙伴
 
-虚拟伙伴是 Windows x64 的独立页签，模块 ID 为 `virtual-partner`。当前公开版本为 0.8.2，沿用 hostApi 1 和 dataSchema 1。可以给伙伴取名、设置圆形头像、编辑性格，为不同 API 选择模型，也可以在记忆簿里翻看它从 B 站带回的见闻。[大肥鱼](https://github.com/SAKURAfan1023/dafeiyu-bot)提供了人格与独立记忆的交互参考。
+虚拟伙伴是 Windows x64 的独立页签，模块 ID 为 `virtual-partner`。源码版本为 0.12.1，沿用 hostApi 1 和 dataSchema 1。可以给伙伴取名、设置圆形头像、编辑性格，为不同 API 选择模型，也可以在记忆簿里翻看它从 B 站带回的见闻。[大肥鱼](https://github.com/SAKURAfan1023/dafeiyu-bot)提供了人格与独立记忆的交互参考。
 
-下载 Windows x64 独立页签包后即可导入。SHA-256 为 `eeab07ccf244016739e4da76b1917788a15fc96d8f90aad5e969e51aad804017`。[下载页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fvirtual-partner%2Fv0.8.2/virtual-partner-0.8.2.ndpkg) · [版本说明与校验清单](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fvirtual-partner%2Fv0.8.2)
+此前公开的 0.8.2 包的 SHA-256 为 `eeab07ccf244016739e4da76b1917788a15fc96d8f90aad5e969e51aad804017`。[下载页签包](https://github.com/utxnimda/OpenDesk/releases/download/modules%2Fvirtual-partner%2Fv0.8.2/virtual-partner-0.8.2.ndpkg) · [版本说明与校验清单](https://github.com/utxnimda/OpenDesk/releases/tag/modules%2Fvirtual-partner%2Fv0.8.2)
 
 ## 使用
 
-1. 在「功能管理」导入 `virtual-partner-0.8.2.ndpkg`，选择该版本并启用，再打开「虚拟伙伴」。搭配 OpenDesk 0.20.1 可以直接选择桌宠素材。已有伙伴沿用原有档案和自定义头像。
+**读一个指定视频，再聊这条见闻（0.12.1）。** 在 OpenDesk 0.25.0 的「功能管理 → 导入 .ndpkg」中导入 `virtual-partner-0.12.1.ndpkg`，选择「使用此版本」并启用。打开伙伴的「外出」，粘贴 BV 号或完整的 `https://www.bilibili.com/video/BV…/` 链接，点「阅读这条视频」。伙伴会直接读取该视频的公开标题、作者和可用简介。未配置模型也可阅读。遇到短链接时，请从 B 站视频页复制完整地址。
+
+在「外出见闻」或「记忆簿 → 外出经历」点 **聊聊这条**。当前话题的输入框会显示所选标题，可以直接问“你怎么看？”，也可以点「移除来源」再聊别的。点击发送后，模型才会收到这次问题和引用资料。回答下方可以查看这次引用的见闻。指定阅读沿用已读去重和遗忘记录，保留当前兴趣与待查问题。
+
+搭配 OpenDesk 0.25.0 可使用 Cursor ACP、Codex ACP 或宿主的 API。在「伙伴设置 → 模型连接 → 连接来源」选择「跟随 OpenDesk 通用 AI」。[通用 AI 设置说明](shared-ai.md)
+
+1. 打开已启用的「虚拟伙伴」，在伙伴设置中选择名字、性格和头像。也可以直接选择宿主的桌宠素材。已有伙伴沿用原有档案和自定义头像。
 2. 不配置模型也可以改名字、调整性格、创建话题，或输入「记住：周末想画雨衣」。这个前缀触发本地保存，在记忆簿里可以查到来源并修改或忘记。也可以从用户消息或记忆簿手动添加。
 3. 打开「伙伴设置 → 模型连接」，从 **当前 API** 下拉框切换已保存的配置，或点 **新增 API** 并填写名称、地址和 Key。OpenAI 的基础地址为 `https://api.openai.com/v1`。同一服务地址也可以分成两个账号，各自使用自己的 Key。
    在 **模型** 下拉框选择后保存。这份 API 会记住该模型；切回之前的 API 会恢复它自己的选择。想更换密钥时在对应配置里输入新 Key，沿用同一配置和地址时可以保留原 Key。新增配置或更换地址时须填写对应服务的 Key。
 4. 发送消息时，Python 选取当前话题的近期对话和与问题相关的少量记忆，把它们连同角色设定交给所选服务。当次回答流式显示，停止操作会等待实际请求结束。切换话题或模型保留伙伴身份。页面配色随宿主设置。
 
 模型下拉框优先显示该 API 的本地模型目录以及已选模型。没有缓存的已保存配置可在进入模型连接或切换 API 时读取目录；也可手动刷新。获取新目录调用服务商的 `GET /models`。该接口返回账户可见的模型 ID，伙伴聊天需要所选模型支持流式文本 Chat Completions。兼容服务没有提供目录时仍可手填模型 ID。[OpenAI 模型目录接口](https://developers.openai.com/api/reference/resources/models/methods/list)
+
+## DeepSeek Harness 推理
+
+本地开发包 `virtual-partner-0.10.0.ndpkg` 在「伙伴设置 → 模型连接」增加了推理方式。默认使用 API 直连。选择 DeepSeek Harness（DSH）时，伙伴用当前连接的模型和 Key 调用支持 Anthropic Messages 的端点。使用 DeepSeek 官方服务时，可新增一份连接，基础地址填写 `https://api.deepseek.com/anthropic`，手动输入账户可用的模型 ID。切换方式适用于此后发起的私聊、阅读跟进和拟稿。伙伴的档案和记忆仍由原有本地数据库管理。[DeepSeek 的 Anthropic 接口说明](https://api-docs.deepseek.com/zh-cn/guides/anthropic_api/)
+
+要在 Windows x64 上使用 DSH，可用 Python 3.10 或更高版本将指定的官方运行时装到独立目录。以下 PowerShell 命令仅需安装时执行一次。[官方运行时包](https://pypi.org/project/deepseek-harness-runtime-bin/0.2.3a3/)
+
+```powershell
+$partnerRuntimeDir = Join-Path $env:LOCALAPPDATA 'OpenDesk\partner-dsh\0.2.3a3'
+py -m pip install --only-binary=:all: --target "$partnerRuntimeDir" deepseek-harness-runtime-bin==0.2.3a3
+```
+
+伙伴会从上述固定目录读取运行文件。在已启用的伙伴页签中选择「伙伴专用」、DSH 及对应连接即可。如果把运行时装到其他目录，可以在启动 OpenDesk 的 PowerShell 窗口指定原生运行文件，再从同一窗口启动应用。已打开的实例需先从托盘退出。
+
+```powershell
+$env:OPENDESK_PARTNER_DSH_RUNTIME = 'D:\自定义目录\deepseek_harness_runtime\runtime\deepseek-harness-sdk-runtime-win-x64.exe'
+```
+
+每次推理启动一个临时 DSH 进程，读取伙伴为这一轮选出的资料并流式回传文字。需要忘记资料时，仍从伙伴的记忆簿操作。后续请求按更新后的记忆重新组装。本机遗忘操作的范围是伙伴上下文，模型服务商已收到的请求按该服务的保留策略处理。
 
 ## 让伙伴自己去 B 站逛逛
 
@@ -66,7 +91,7 @@
 
 ## 开发
 
-当前源码包版本为 0.9.1，功能与 0.9.0 本地验证包一致。跟进问题的存储、模型输入、外出执行和后续 DSH 计划见[虚拟伙伴开发手册](virtual-partner-development.md)。
+当前源码包版本为 0.12.1。跟进问题的存储、模型输入、外出执行和推理接入见[虚拟伙伴开发手册](virtual-partner-development.md)。
 
 源码位于 `apps/features/virtual_partner`。入口清单显式列出档案、连接、话题、记忆、对话和外出的 RPC 方法。模型调用在后台线程中执行，前端通过短 RPC 读取进度。对话由用户发起；外出拟稿由单次外出或已开启的自动外出触发。浏览及草稿与私聊使用独立的输入范围。
 
@@ -75,4 +100,4 @@ npm run test:partner
 npm run build:module -- virtual-partner
 ```
 
-构建命令将 0.9.1 包输出到 `dist/modules/virtual-partner/0.9.1/`。各本地开发包保留在原版本目录中。当前 App 随附清单为空，虚拟伙伴继续单独分发。公开版本见[下载索引](downloads.md)。
+构建命令将独立页签包输出到 `dist/modules/virtual-partner/0.12.1/`。各本地开发包保留在原版本目录中。当前 App 随附清单为空，虚拟伙伴继续单独分发。公开版本见[下载索引](downloads.md)。

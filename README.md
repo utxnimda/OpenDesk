@@ -1,6 +1,6 @@
 # OpenDesk
 
-**OpenDesk 0.24.0 已发布（2026-12-03）。** Windows 安装器和便携版均不随附业务页签。塔防助手、AI 工作台已停止开发。作品管理器 0.3.3 可从「功能管理 → 导入 .ndpkg」单独安装。[下载 App 和页签](docs/downloads.md)
+**本地开发版 0.25.0** 在「设置 → 通用 AI」配置 Cursor ACP、Codex ACP 或兼容 API。虚拟伙伴 0.12.1 可使用通用连接，读取你指定的 B 站视频简介，并带着这条来源聊天。AI 工作台 0.6.1 提供独立聊天入口。在「功能管理 → 导入 .ndpkg」分别导入所需的页签，选择「使用此版本」并启用。最近公开的宿主为 0.24.0。[伙伴使用说明](docs/virtual-partner.md) · [通用 AI](docs/shared-ai.md) · [已发布下载](docs/downloads.md)
 
 OpenDesk 是独立的本地桌面工作台，应用标识为 `net.nimda.opendesk`，使用 OpenDesk 名称、构建产物和独立数据目录。本仓库从经过检查的源码快照建立全新 Git 历史，不导入旧提交、标签或生成产物。既有版本历史和验证记录保留原始名称、路径及历史含义，不能代替当前 OpenDesk 的构建与运行验证。
 
@@ -70,6 +70,7 @@ npm run build:module -- media-manager
 | 稳定功能 ID | 功能 | 当前功能版本 | 最近更新所属应用版本 |
 |---|---|---|---|
 | `core.workbench` | 八种界面风格，新增数据简报；独立配色、分类设置与外观保存 | 0.9.0 | 0.21.0 |
+| `core.shared-ai` | 共享 API 与本地 ACP 连接、凭据和流式文本推理 | 0.1.0 | 0.25.0 |
 | `core.versioning` | 版本与更新追踪 | 0.1.1 | 0.2.1 |
 | `core.module-packages` | 独立页签、Web 应用、模块第二视图、经授权的只读工具调用与桌宠头像帧 | 0.12.0 | 0.24.0 |
 | `core.personalization` | 已移除：背景图片、材质与氛围调节；保留历史 ID | 0.2.0 | 0.9.0 |
@@ -225,7 +226,7 @@ npm run dev
 
 首次运行 Rust 检查前需要 `npm run build:worker` 和 `npm run build:modules`，因为桌面构建描述引用 worker 与自带包资源。首次取得仓库应使用已有 Cargo.lock；不要在正常检查时主动更新锁文件。
 
-生产包为 `dist/OpenDesk/OpenDesk.exe`，必须连同同目录的 `opendesk-worker.exe`、`_internal` 和 `bundled-modules` 使用。便携 ZIP 应完整解压后启动，不能只复制 EXE。当前源码安装器为 `apps/framework/desktop/src-tauri/target/release/bundle/nsis/OpenDesk_0.24.0_x64-setup.exe`。正式安装器及便携 ZIP 见[下载索引](docs/downloads.md)。此前 0.20.1 App 及当时两个更新页签的历史记录保留。生成安装器本身不代表已安装或已签名；Git 推送不会自动上传 Release 附件。
+生产包为 `dist/OpenDesk/OpenDesk.exe`，必须连同同目录的 `opendesk-worker.exe`、`_internal` 和 `bundled-modules` 使用。便携 ZIP 应完整解压后启动，不能只复制 EXE。当前源码安装器为 `apps/framework/desktop/src-tauri/target/release/bundle/nsis/OpenDesk_0.25.0_x64-setup.exe`。正式安装器及便携 ZIP 见[下载索引](docs/downloads.md)。此前 0.20.1 App 及当时两个更新页签的历史记录保留。生成安装器本身不代表已安装或已签名；Git 推送不会自动上传 Release 附件。
 
 便携目录重建时若存在不属于本次产物清单的文件或目录，构建会在复制前拒绝，避免旧依赖或个人文件混入新包。请将旧输出移走后重新生成，或先检查并手工清理；脚本不自动删除未知内容。
 
@@ -242,7 +243,7 @@ npm run release:stage -- app
 npm run release:stage -- module program-index
 ```
 
-本轮按停止开发要求删除两项退役模块的本地旧产物；旧发布记录仅用于追溯。`release:stage` 只整理本地附件，要求干净源码、真实构建收据和一致摘要，不自动提交、打标签或上传。
+`release:stage` 只整理本地附件，要求干净源码、真实构建收据和一致摘要，不自动提交、打标签或上传。
 
 上传时只使用各暂存目录中审核通过的明确文件清单。不得递归上传整个 `dist`、本机 imports/installed、测试 fixture、缓存或其他分支产物。新增/更新的正式页签按自己的 ID/版本独立构建、暂存与发布下载；本机安装或导入行为不产生发布授权，也不自动加入分发清单。
 
@@ -300,7 +301,7 @@ docs/                             工程规范、架构和验证
 
 虚拟伙伴 0.8.2 可自定义人格、通过 API 聊天，并在多个话题之间保留本地记忆。搭配 OpenDesk 0.20.1 可以使用桌宠头像。「记忆簿 → 外出经历」保留读过的 B 站视频、出处和草稿。可以带回来评原文让伙伴拟回复，再自行到 B 站发表。B 站自动评论和收件箱自动回复已暂缓。页签可用 `npm run build:module -- virtual-partner` 单独构建。[使用说明](docs/virtual-partner.md)
 
-从当前源码构建的 0.9.1 可在读后留下一个问题，下次用当前模型跟进，并在私聊里查看来源与后来读到的资料。[虚拟伙伴开发手册](docs/virtual-partner-development.md)
+0.12.1 在「外出」支持 BV 号或 B 站视频链接。从外出见闻或记忆簿点「聊聊这条」即可带上来源回到当前话题。模型可用伙伴专用 API、DeepSeek Harness 或宿主通用 AI，各种方式共用伙伴的人格和记忆。[通用 AI](docs/shared-ai.md) · [DSH 运行时配置](docs/virtual-partner.md#deepseek-harness-推理) · [开发手册](docs/virtual-partner-development.md)
 
 
 ## DeepSeek Harness 独立页签

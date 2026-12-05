@@ -122,6 +122,33 @@ class OutingMemoryTests(unittest.TestCase):
         with self.assertRaisesRegex(StoreError, "找不到"):
             log.forget("failed")
 
+    def test_selected_read_keeps_first_reference_within_two_then_forgets(self):
+        self.add_read("selected", "BV1xx411c7mD", "石灯编号QEL")
+        self.add_read("paper", "BV1ud411c7mD", "新的折纸")
+        self.add_read("clouds", "BV1ab411c7mD", "云层")
+        question = "最近读了哪些？"
+        turn = self.store.begin_turn(self.topic, question, "one", "selected")["id"]
+        context = self.store.prompt(turn)
+        self.assertEqual([read["id"] for read in context["outings"]], ["selected", "clouds"])
+        self.assertEqual([r["id"] for r in self.store.outings.references(turn)], ["selected", "clouds"])
+        self.assertIn("本轮由用户指定讨论", str(_chat_context(context)))
+        self.store.finish_turn(turn, "completed", "石灯编号QEL的简介值得讨论。")
+        self.store.close()
+        self.store = PartnerStore(self.root)
+        self.assertFalse(self.store.begin_turn(self.topic, question, "one", "selected")["created"])
+        for target in ("paper", None):
+            with self.subTest(target=target), self.assertRaises(StoreError) as error:
+                self.store.begin_turn(self.topic, question, "one", target)
+            self.assertEqual(error.exception.code, "REQUEST_CONFLICT")
+        self.store.outings.forget("selected")
+        for request_id in ("one", "new-request"):
+            with self.subTest(request_id=request_id), self.assertRaises(StoreError) as error:
+                self.store.begin_turn(self.topic, question, request_id, "selected")
+            self.assertEqual(error.exception.code, "NOT_FOUND")
+        self.assertNotIn("selected", [r["id"] for r in self.store.outings.references(turn)])
+        _, next_context = self.prompt("还有什么想法？", "next")
+        self.assertNotIn("编号QEL", str(_chat_context(next_context)))
+
     def test_chat_distinguishes_a_question_from_its_reading_evidence_and_forgets_it(self):
         log = self.store.outings
         question = "逆光下的折痕还有别的例子吗？"
